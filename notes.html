@@ -107,11 +107,11 @@
     .kingdom-col-header.kc-locked > img { opacity: .4; filter: grayscale(.8); }
     .kingdom-col-header.kc-locked { cursor: not-allowed; }
     /* First right-click on an unlocked Kingdom: shakes for 3s; a 2nd right-click in that window locks it again */
-    .kingdom-col-header.kc-shake { animation: kc-shake .35s ease-in-out infinite; }
+    .kingdom-col-header.kc-shake { animation: kc-shake .9s ease-in-out infinite; }
     @keyframes kc-shake {
       0%, 100% { transform: translateX(0) rotate(0); }
-      25% { transform: translateX(-2px) rotate(-.6deg); }
-      75% { transform: translateX(2px) rotate(.6deg); }
+      25% { transform: translateX(-1px) rotate(-.25deg); }
+      75% { transform: translateX(1px) rotate(.25deg); }
     }
     @media (prefers-reduced-motion: reduce) { .kingdom-col-header.kc-shake { animation-duration: .01s; } }
     .kingdom-col-header.kc-locked .col-title { color: #e9e4d2 !important; }
@@ -3218,6 +3218,7 @@
       'Wooded':     ['Deep Woods Fall','Flooded Pipes','Tank','Flower Road','Treasure Room','Rocket','Vine Clouds','Invisible','Breakdown','Sheep'],
       'Lost':       ['Shop','Wiggler','Klepto'], 
       'Metro':      ['Yellow Shop','Purple Shop','RC Car','Bullet Billding','Dino','Outfit','People','Slots','2D','Taxi','Rotating Maze','Notes','Rocket','Dark','Scaffolding','Scooter'],
+      'Snow':       ['Puzzle','Capless','Rocket Flower','Iceburn Circuit','Flower Road','Tracewalking','Clouds','Outfit','Shop'], 
       'Snow':       ['Shop','Outfit','Capless','Rocket Flower','Tracewalking','Puzzle','Clouds','Iceburn Circuit','Flower Road'],
       'Seaside':    ['Rumble','Outfit','Sandy Bottom','Lava Rising','Gushen','Sphynx','Rocket','Pokio','Spinning Maze'],
       'Luncheon':   ['Magma Swamp','Slots','Outfit','Shop','Forks','Cheese Rocks','Magma Path','Spinning Athletics','Veggie Room','Lava Islands','Volcano Cave','Gears'],
