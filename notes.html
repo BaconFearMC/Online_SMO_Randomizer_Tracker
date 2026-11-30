@@ -106,6 +106,14 @@
     .kingdom-col-header.kc-locked .col-title { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #e9e4d2; }
     .kingdom-col-header.kc-locked > img { opacity: .4; filter: grayscale(.8); }
     .kingdom-col-header.kc-locked { cursor: not-allowed; }
+    /* First right-click on an unlocked Kingdom: shakes for 3s; a 2nd right-click in that window locks it again */
+    .kingdom-col-header.kc-shake { animation: kc-shake .35s ease-in-out infinite; }
+    @keyframes kc-shake {
+      0%, 100% { transform: translateX(0) rotate(0); }
+      25% { transform: translateX(-2px) rotate(-.6deg); }
+      75% { transform: translateX(2px) rotate(.6deg); }
+    }
+    @media (prefers-reduced-motion: reduce) { .kingdom-col-header.kc-shake { animation-duration: .01s; } }
     .kingdom-col-header.kc-locked .col-title { color: #e9e4d2 !important; }
     .kc-paint { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; flex: 0 1 auto; min-width: 0; }
     .kingdom-col-header.collapsed .kc-paint { display: none; }
@@ -5345,10 +5353,27 @@
       }
 
       if (fullState.kingdom_locked && fullState.kingdom_locked[kingdom]) header.classList.add('kc-locked');
+      let lockArmed = null;
       // Right-click toggles the crossed-out lock; left-click only collapses/expands.
       header.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (!(fullState.kingdom_locked && fullState.kingdom_locked[kingdom])) return;
+        if (!(fullState.kingdom_locked && fullState.kingdom_locked[kingdom])) {
+          if (lockArmed) {
+            // 2nd right-click inside the 3s shake window: lock it again (and fold it shut).
+            clearTimeout(lockArmed); lockArmed = null;
+            header.classList.remove('kc-shake');
+            zonesRoot.style.display = 'none';
+            header.classList.add('collapsed');
+            fullState.kingdom_collapsed[kingdom] = true;
+            setKingdomLocked(kingdom, true);
+            saveFullState();
+          } else {
+            header.classList.add('kc-shake');
+            lockArmed = setTimeout(() => { lockArmed = null; header.classList.remove('kc-shake'); }, 3000);
+          }
+          return;
+        }
+        if (lockArmed) { clearTimeout(lockArmed); lockArmed = null; header.classList.remove('kc-shake'); }
         setKingdomLocked(kingdom, false);
         // The first right-click also opens it, like a left-click on an unlocked Kingdom.
         zonesRoot.style.display = '';
@@ -8469,6 +8494,17 @@
                 // destination ZONE is meant to sit there greyed-out/collapsed
                 // in place, not disappear inside a collapsed KINGDOM section.
                 scrollToKingdomAndUncollapse(item.key);
+                // Darker Side: straight into "Which Multimoon is here?" (no need to click its +).
+                if (item.key === 'Darkerside') {
+                  setTimeout(() => {
+                    const dzs = fullState.loading_zones['Darkerside'] && fullState.loading_zones['Darkerside'].zones['Odyssey'];
+                    const dcol = Array.from(document.querySelectorAll('#lz-content > .kingdom-col')).find(c => c.dataset.kingdom === 'Darkerside');
+                    const dna = dcol && dcol.querySelector('textarea.zone-note');
+                    if (dzs && dna && dna._rerender && !(dzs.multimoons || []).length) {
+                      openMultimoonPicker(dzs, () => dna._rerender(), dna);
+                    }
+                  }, 60);
+                }
               });
             });
             // Picking a destination is done with the + menu: close it right
