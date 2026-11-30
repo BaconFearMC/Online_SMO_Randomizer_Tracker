@@ -20,6 +20,27 @@
     .font-comicsans textarea, .font-comicsans input[type="text"] { line-height: 1.25; }
   </style>
   <style>
+    /* Area "Needs" chip (AREA_NEEDS) */
+    .zone-areq { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 3px 0; padding: 3px 6px; border-radius: 10px; border: 1px solid rgba(255,138,128,.45); background: linear-gradient(135deg, rgba(255,80,60,.14), rgba(255,80,60,.04)); box-sizing: border-box; max-width: 100%; }
+    .zone-areq--ok { border-color: rgba(123,224,138,.55); background: linear-gradient(135deg, rgba(60,200,90,.16), rgba(60,200,90,.04)); }
+    .zone-areq--free { display: inline-flex; width: fit-content; padding: 1px 6px; border-color: rgba(136,170,170,.3); background: rgba(136,170,170,.07); }
+    .areq-free { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8aa; opacity: .85; }
+    .areq-label { font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ff9d94; }
+    .zone-areq--ok .areq-label { color: #8fe9a0; }
+    .areq-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+    .areq-group--paren { padding: 1px 4px; border-radius: 8px; border: 1px dotted rgba(255,255,255,.35); }
+    .areq-op { font-size: 8px; font-weight: 700; letter-spacing: .06em; color: rgba(255,255,255,.55); }
+    .areq-op--or { color: #ffd166; }
+    .areq-leaf { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; line-height: 1; padding: 2px 6px; border-radius: 9px; border: 1px solid; white-space: nowrap; cursor: pointer; user-select: none; transition: filter .12s; }
+    .areq-leaf:hover { filter: brightness(1.3); }
+    .areq-icon { width: 14px; height: 14px; object-fit: contain; }
+    .areq-global { border-style: solid; }
+    .areq-kingdom { border-style: dashed; }
+    .areq-kingdom::before { content: '\25C6'; font-size: 8px; opacity: .8; }
+    .areq-missing { color: #ff8a80; border-color: rgba(255,138,128,.6); background: rgba(255,80,60,.10); }
+    .areq-met { color: #7be08a; border-color: rgba(123,224,138,.65); background: rgba(60,200,90,.14); text-decoration: line-through; text-decoration-color: rgba(123,224,138,.5); }
+  </style>
+  <style>
     /* Paintings column: compact, pinned top-right, never scrolls away.
        Only as tall as its content - it does NOT run down the right side. */
     body > .kingdom-col.paintings-fixed {
@@ -3037,6 +3058,7 @@
       show_captures:     true,
       show_save_buttons: true,
       show_multi_moon:   true,
+      show_area_needs:   true,   // Area "Needs" chips (toggle lives in index.html Settings)
       show_kingdom_moon: true,   // Moon Kingdom row (mirrors app.js); on by default
       overlay_scale:     1,
       notes_scroll_px:   100,
@@ -3253,6 +3275,249 @@
     // arrival picker, which doesn't need each zone's data).
     function orderedZoneKeys(kingdom, zonesObj) {
       return orderedZoneEntries(kingdom, zonesObj).map(([k]) => k);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // ── Area Entry Requirements ("Needs" chip) ─────────────────────────
+    // ═══════════════════════════════════════════════════════════════════
+    // EDIT HERE. Area names must match SUBAREA_ORDER exactly (that constant
+    // is the source of truth and is never modified). Areas not listed are Free.
+    // Syntax per area: 'gName' = GLOBAL (capture/ability, one shared checkbox
+    // for the whole tracker), 'kName' = KINGDOM-specific (tracked separately per
+    // Kingdom; shared by every area of that Kingdom). Combine with AND / OR and
+    // 'quoted groups' or (parentheses). AND binds tighter than OR.
+    const AREA_NEEDS = {
+      'Cap': {
+        'Orange': 'kTop-Hat Tower Access',
+        'Paragoomba': 'kTop-Hat Tower Access OR gParagoomba',
+        'Rolling On': 'kMoon Rock',
+      },
+      'Cascade': {
+        '2D': 'kWorld Peace', 'Chain Chomp': 'kWorld Peace', 'Dino': 'kWorld Peace',
+        'Swings': 'kMoon Rock', 'Windy': 'kMoon Rock',
+      },
+      'Sand': {
+        'Employees': 'gCrouch', 'Jaxi Ruins': 'gJaxi', 'Sphynx': 'gTalk to NPCs', 'Rocket': 'gRocket',
+        'Gushen': 'kMoon Rock', 'Moving Platform': 'kMoon Rock', 'Colossal Ruins': 'kMoon Rock',
+      },
+      'Lake': { 'Zipper': 'gZipper', 'Poison Waves': 'kMoon Rock' },
+      'Wooded': {
+        'Flooded Pipes': 'gSwim', 'Rocket': 'gRocket', 'Vine Clouds': 'gClimb',
+        'Invisible': 'kMoon Rock', 'Breakdown': 'kMoon Rock', 'Sheep': 'kMoon Rock',
+      },
+      'Lost': { 'Shop': 'gWall Jump', 'Wiggler': 'kMoon Rock', 'Klepto': 'kMoon Rock' },
+      'Metro': {
+        'RC Car': 'gRC Car OR gScooter',
+        'Bullet Billding': 'kPost Wiggler', 'Dino': 'kPost Wiggler', 'Outfit': 'kPost Wiggler',
+        'People': 'kPost Wiggler', 'Slots': 'kPost Wiggler', '2D': 'kWorld Peace',
+        'Taxi': "kPost Wiggler AND 'gTaxi OR gPole'",
+        'Rotating Maze': 'kPost Wiggler AND gManhole',
+        'Notes': 'kPost Wiggler', 'Rocket': 'kPost Wiggler AND gRocket',
+        'Dark': 'kMoon Rock', 'Scaffolding': 'kMoon Rock', 'Scooter': 'kMoon Rock',
+      },
+      'Snow': {
+        'Capless': 'kWorld Peace AND gScarecrows', 'Rocket Flower': 'kWorld Peace',
+        'Tracewalking': 'kWorld Peace', 'Puzzle': 'kWorld Peace AND gTyfoo',
+        'Clouds': 'kWorld Peace AND gClimb', 'Iceburn Circuit': 'kMoon Rock', 'Flower Road': 'kMoon Rock',
+      },
+      'Seaside': {
+        'Sandy Bottom': 'gSwim', 'Lava Rising': 'gSwim', 'Gushen': 'gGushen',
+        'Sphynx': 'gSwim AND gTalk to NPCs', 'Rocket': 'gRocket',
+        'Pokio': 'kMoon Rock', 'Spinning Maze': 'kMoon Rock',
+      },
+      'Luncheon': {
+        'Cheese Rocks': 'gHammer Bro', 'Magma Path': 'kPost Cheese',
+        'Spinning Athletics': 'kPost Cheese AND gScarecrows', 'Veggie Room': 'kPost Meat',
+        'Lava Islands': 'kMoon Rock', 'Volcano Cave': 'kMoon Rock', 'Gears': 'kMoon Rock',
+      },
+      'Ruined': { "Chargin' Chuck": 'kMoon Rock' },
+      "Bowser's": {
+        'Shop': 'gWire OR kShop Access', 'Outfit': 'gWire OR kShop Access',
+        'Jizo': 'kWorld Peace AND gWire', 'Treasure Room': 'kWorld Peace',
+        'Spinning Tower': "kWorld Peace AND 'gGround Pound OR gPokio'",
+        'Vine Clouds': "kWorld Peace AND 'gClimb OR gPokio'",
+        'Hexagon Tower': 'kMoon Rock', 'Wooden Tower': 'kMoon Rock',
+      },
+      'Mushroom': {
+        'Octopus': 'gSwim OR gGround Pound',
+        'Torkdrift': "gClimb OR 'gYoshi AND gScarecrows'",
+        'Dragon': "'gYoshi AND gScarecrows'", 'Cloud Sea': "'gYoshi AND gScarecrows'",
+        'Rocket': 'gRocket',
+      },
+      'Darkside': { 'Breakdown': 'gScarecrows', 'Invisible': 'gScarecrows', 'Vanishing': 'gScarecrows' },
+      'Moon': { 'Sphynx': 'gTalk to NPCs', 'Swings': 'kMoon Rock', '2D Snowman': 'kMoon Rock' },
+      'Cloud': { '2D Cube': 'kMoon Rock' },
+    };
+
+    // Optional: when a global name differs from the capture/ability's name in
+    // the tracker's data, map it here ('your name': 'name in apc-data.js').
+    const GLOBAL_ICON_ALIASES = { 'Rocket': 'Rocket Flower' };
+
+    // ── parser: text -> { leaf:{scope,name} } | { op:'and'|'or', kids:[...] }
+    function parseNeeds(text) {
+      const src = String(text || '').replace(/'/g, '(').replace(/\)\(/g, ')(');
+      // quotes were swapped for parens: re-balance by toggling open/close
+      let depthOpen = false, norm = '';
+      String(text || '').split('').forEach(ch => {
+        if (ch === "'") { norm += depthOpen ? ')' : '('; depthOpen = !depthOpen; } else norm += ch;
+      });
+      const toks = []; let buf = '', i = 0;
+      const flush = () => { const t = buf.trim(); if (t) toks.push({ t: 'val', v: t }); buf = ''; };
+      while (i < norm.length) {
+        const rest = norm.slice(i);
+        let m;
+        if (norm[i] === '(' || norm[i] === ')') { flush(); toks.push({ t: norm[i] }); i++; }
+        else if ((m = /^\s+(AND|OR)\s+/i.exec(rest))) { flush(); toks.push({ t: m[1].toLowerCase() }); i += m[0].length; }
+        else { buf += norm[i]; i++; }
+      }
+      flush();
+      let p = 0;
+      function atom() {
+        const k = toks[p];
+        if (!k) return null;
+        if (k.t === '(') { p++; const e = orExpr(); if (toks[p] && toks[p].t === ')') p++; return e; }
+        if (k.t === 'val') {
+          p++;
+          const m = /^([gk])\s*(.+)$/i.exec(k.v);
+          if (!m) return null;
+          return { leaf: { scope: m[1].toLowerCase() === 'g' ? 'global' : 'kingdom', name: m[2].trim() } };
+        }
+        return null;
+      }
+      function andExpr() {
+        const kids = []; let a = atom(); if (a) kids.push(a);
+        while (toks[p] && toks[p].t === 'and') { p++; a = atom(); if (a) kids.push(a); }
+        return kids.length === 1 ? kids[0] : { op: 'and', kids };
+      }
+      function orExpr() {
+        const kids = []; kids.push(andExpr());
+        while (toks[p] && toks[p].t === 'or') { p++; kids.push(andExpr()); }
+        return kids.length === 1 ? kids[0] : { op: 'or', kids };
+      }
+      return toks.length ? orExpr() : null;
+    }
+
+    const _needsCache = {};
+    function getAreaNeeds(kingdom, area) {
+      const order = SUBAREA_ORDER[kingdom];
+      if (!order || !order.includes(area)) return null;
+      const txt = (AREA_NEEDS[kingdom] || {})[area];
+      if (!txt) return null;
+      const key = kingdom + '\u0000' + area;
+      if (!(key in _needsCache)) _needsCache[key] = parseNeeds(txt);
+      return _needsCache[key];
+    }
+    (function validateAreaNeeds() {
+      for (const [k, areas] of Object.entries(AREA_NEEDS))
+        for (const a of Object.keys(areas))
+          if (!SUBAREA_ORDER[k] || !SUBAREA_ORDER[k].includes(a))
+            console.warn('[AREA_NEEDS] "' + k + ' / ' + a + '" is not in SUBAREA_ORDER - ignored.');
+    })();
+
+    function areaReqStore() {
+      if (!fullState.area_req || typeof fullState.area_req !== 'object') fullState.area_req = {};
+      if (!fullState.area_req.global || typeof fullState.area_req.global !== 'object') fullState.area_req.global = {};
+      if (!fullState.area_req.kingdom || typeof fullState.area_req.kingdom !== 'object') fullState.area_req.kingdom = {};
+      return fullState.area_req;
+    }
+    function isAreaReqMet(kingdom, req) {
+      const st = areaReqStore();
+      if (req.scope === 'global') return !!st.global[req.name];
+      return !!(st.kingdom[kingdom] && st.kingdom[kingdom][req.name]);
+    }
+    function evalNeeds(kingdom, node) {
+      if (!node) return true;
+      if (node.leaf) return isAreaReqMet(kingdom, node.leaf);
+      return node.op === 'and' ? node.kids.every(k => evalNeeds(kingdom, k)) : node.kids.some(k => evalNeeds(kingdom, k));
+    }
+    function isAreaAccessible(kingdom, area) { return evalNeeds(kingdom, getAreaNeeds(kingdom, area)); }
+    function toggleAreaReq(kingdom, req) {
+      const st = areaReqStore();
+      if (req.scope === 'global') {
+        if (st.global[req.name]) delete st.global[req.name]; else st.global[req.name] = true;
+      } else {
+        if (!st.kingdom[kingdom]) st.kingdom[kingdom] = {};
+        if (st.kingdom[kingdom][req.name]) delete st.kingdom[kingdom][req.name]; else st.kingdom[kingdom][req.name] = true;
+      }
+      saveFullState();
+      refreshAreaReqs();
+    }
+    function refreshAreaReqs() {
+      document.querySelectorAll('.zone-areq').forEach(el => { if (el._render) el._render(); });
+    }
+    function areaNeedsEnabled() { return !fullState.settings || fullState.settings.show_area_needs !== false; }
+
+    // Looks a global name up among the tracker's abilities/captures for its icon.
+    const _gIconCache = {};
+    function globalNeedIcon(name) {
+      if (name in _gIconCache) return _gIconCache[name];
+      let src = null;
+      try {
+        const want = (GLOBAL_ICON_ALIASES[name] || name).toLowerCase();
+        const pools = [APC.ABILITIES || [], APC.CAPTURES || []];
+        for (const pool of pools) {
+          const it = pool.find(i => i && i.name && i.name.toLowerCase() === want);
+          if (it && it.src) { src = it.src; break; }
+        }
+      } catch (e) { }
+      _gIconCache[name] = src;
+      return src;
+    }
+
+    function buildAreaReqEl(kingdom, area) {
+      const el = document.createElement('div');
+      el.className = 'zone-areq';
+      function leafEl(r) {
+        const met = isAreaReqMet(kingdom, r);
+        const c = document.createElement('span');
+        c.className = 'areq-leaf ' + (r.scope === 'global' ? 'areq-global' : 'areq-kingdom') + (met ? ' areq-met' : ' areq-missing');
+        c.setAttribute('role', 'button');
+        if (r.scope === 'global') {
+          const src = globalNeedIcon(r.name);
+          if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; im.className = 'areq-icon'; im.onerror = () => im.remove(); c.appendChild(im); }
+        }
+        const t = document.createElement('span');
+        t.textContent = r.name;
+        c.appendChild(t);
+        c.title = (r.scope === 'global' ? 'Global (counts in every Kingdom)' : kingdom + ' only') + ' - ' + (met ? 'unlocked, click to undo' : 'missing, click to unlock');
+        c.addEventListener('click', (e) => { e.stopPropagation(); toggleAreaReq(kingdom, r); });
+        return c;
+      }
+      function nodeEl(n, parentOp) {
+        if (n.leaf) return leafEl(n.leaf);
+        const g = document.createElement('span');
+        const needParens = parentOp && parentOp !== n.op;
+        g.className = 'areq-group' + (needParens ? ' areq-group--paren' : '');
+        n.kids.forEach((k, i) => {
+          if (i) { const o = document.createElement('span'); o.className = 'areq-op areq-op--' + n.op; o.textContent = n.op.toUpperCase(); g.appendChild(o); }
+          g.appendChild(nodeEl(k, n.op));
+        });
+        return g;
+      }
+      el._render = function () {
+        el.innerHTML = '';
+        el.style.display = areaNeedsEnabled() ? '' : 'none';
+        const tree = getAreaNeeds(kingdom, area);
+        const ok = evalNeeds(kingdom, tree);
+        el.classList.toggle('zone-areq--ok', !!tree && ok);
+        el.classList.toggle('zone-areq--free', !tree);
+        if (!tree) {
+          const f = document.createElement('span');
+          f.className = 'areq-free';
+          f.textContent = 'Free';
+          f.title = 'No entry requirements - only needs the Kingdom';
+          el.appendChild(f);
+          return;
+        }
+        const lab = document.createElement('span');
+        lab.className = 'areq-label';
+        lab.textContent = (ok ? '🔓 ' : '🔒 ') + 'Needs';
+        lab.title = ok ? 'Requirements met' : 'Requirements not met';
+        el.appendChild(lab);
+        el.appendChild(nodeEl(tree, null));
+      };
+      el._render();
+      return el;
     }
 
     // Mirrors the map in app.js keep them in sync when adding a new
@@ -3623,6 +3888,7 @@
         }
       }
 
+      areaReqStore();
       if (!fullState.kingdom_collapsed) {
         fullState.kingdom_collapsed = Object.fromEntries(Object.keys(LOADING_ZONES_TEMPLATE).map(k => [k, false]));
       }
@@ -3648,7 +3914,7 @@
     // Settings toggled only from the Settings modal in index.html (never
     // from this page) - notes.html must treat these as read-only inputs and
     // never write a value for them other than whatever's actually on disk.
-    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops'];
+    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs'];
 
     function saveFullState() {
       try {
@@ -3761,6 +4027,7 @@
       }
 
       if (remote.kingdom_locked) fullState.kingdom_locked = Object.assign({}, remote.kingdom_locked);
+      if (remote.area_req) fullState.area_req = JSON.parse(JSON.stringify(remote.area_req));
       if (remote.painting_notes) Object.assign(fullState.painting_notes, remote.painting_notes);
       if (remote.painting_destinations) Object.assign(fullState.painting_destinations, remote.painting_destinations);
       sanitizePaintingState();
@@ -3903,6 +4170,7 @@
     function unlockKingdom(key) { setKingdomLocked(key, false); }
 
     function resetNotesDataOnly() {
+      fullState.area_req = { global: {}, kingdom: {} };
       fullState.kingdom_locked = {};
       for (const k of Object.keys(fullState.loading_zones)) fullState.kingdom_locked[k] = true;
       for (const kingdom of Object.values(fullState.loading_zones)) {
@@ -5890,6 +6158,9 @@
             if (child !== nameLabel) child.style.display = 'none';
           });
         }
+      }
+      if (kingdom !== PAINTINGS_NOTES_KEY && SUBAREA_ORDER[kingdom] && SUBAREA_ORDER[kingdom].includes(zone)) {
+        row.appendChild(buildAreaReqEl(kingdom, zone));
       }
       renderReqIcons();
       noteArea._zs = zs;
@@ -9017,7 +9288,7 @@
     const NOTES_LAYOUT_KEYS = [
       'notes_layout', 'notes_columns', 'notes_compact',
       'show_painting_notes', 'extra_paintings', 'painting_irl_info', 'show_kingdom_moon', 'zone_names',
-      'show_kingdomsubicons',
+      'show_kingdomsubicons', 'show_area_needs',
     ];
 
     window.addEventListener('storage', (e) => {
