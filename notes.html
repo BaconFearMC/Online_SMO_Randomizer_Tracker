@@ -21,24 +21,21 @@
   </style>
   <style>
     /* Area "Needs" chip (AREA_NEEDS) */
-    .zone-areq { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 3px 0; padding: 3px 6px; border-radius: 10px; border: 1px solid rgba(255,138,128,.45); background: linear-gradient(135deg, rgba(255,80,60,.14), rgba(255,80,60,.04)); box-sizing: border-box; max-width: 100%; }
-    .zone-areq--ok { border-color: rgba(123,224,138,.55); background: linear-gradient(135deg, rgba(60,200,90,.16), rgba(60,200,90,.04)); }
-    .zone-areq--free { display: inline-flex; width: fit-content; padding: 1px 6px; border-color: rgba(136,170,170,.3); background: rgba(136,170,170,.07); }
-    .areq-free { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8aa; opacity: .85; }
-    .areq-label { font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ff9d94; }
-    .zone-areq--ok .areq-label { color: #8fe9a0; }
-    .areq-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-    .areq-group--paren { padding: 1px 4px; border-radius: 8px; border: 1px dotted rgba(255,255,255,.35); }
-    .areq-op { font-size: 8px; font-weight: 700; letter-spacing: .06em; color: rgba(255,255,255,.55); }
-    .areq-op--or { color: #ffd166; }
-    .areq-leaf { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; line-height: 1; padding: 2px 6px; border-radius: 9px; border: 1px solid; white-space: nowrap; cursor: pointer; user-select: none; transition: filter .12s; }
-    .areq-leaf:hover { filter: brightness(1.3); }
-    .areq-icon { width: 14px; height: 14px; object-fit: contain; }
-    .areq-global { border-style: solid; }
-    .areq-kingdom { border-style: dashed; }
-    .areq-kingdom::before { content: '\25C6'; font-size: 8px; opacity: .8; }
-    .areq-missing { color: #ff8a80; border-color: rgba(255,138,128,.6); background: rgba(255,80,60,.10); }
-    .areq-met { color: #7be08a; border-color: rgba(123,224,138,.65); background: rgba(60,200,90,.14); text-decoration: line-through; text-decoration-color: rgba(123,224,138,.5); }
+    .zone-areq { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 1px 3px; height: 18px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.16); border-radius: 4px; background: rgba(0,0,0,.25); flex: 0 0 auto; vertical-align: middle; }
+    .zone-areq.is-ok { border-color: rgba(120,200,140,.5); }
+    .areq-group { display: inline-flex; align-items: center; gap: 2px; }
+    .areq-group.is-paren { padding: 0 2px; border-left: 1px solid rgba(255,255,255,.25); border-right: 1px solid rgba(255,255,255,.25); border-radius: 2px; }
+    .areq-sep { font-size: 9px; line-height: 1; color: rgba(255,255,255,.4); padding: 0 1px; }
+    .areq-leaf { display: inline-flex; align-items: center; justify-content: center; height: 14px; min-width: 14px; cursor: pointer; user-select: none; border-bottom: 2px solid transparent; opacity: .5; filter: grayscale(.7); }
+    .areq-leaf img { height: 13px; width: auto; max-width: 18px; object-fit: contain; display: block; }
+    .areq-leaf.areq-text { padding: 0 3px; font-size: 9px; line-height: 12px; color: #ddd; }
+    .areq-leaf:hover { opacity: .85; }
+    .areq-leaf.is-met { opacity: 1; filter: none; border-bottom-color: #6fcf8a; }
+    .areq-leaf.areq-k { border-radius: 2px; }
+    .zone-row--needs-locked .zone-note { opacity: .4; pointer-events: none; }
+    .zone-row--needs-locked .zone-req-add, .zone-row--needs-locked .zone-req-icon,
+    .zone-row--needs-locked .zone-sub-icon { opacity: .35; pointer-events: none; }
+    .zone-row--needs-locked .zone-name { opacity: .75; }
   </style>
   <style>
     /* Paintings column: compact, pinned top-right, never scrolls away.
@@ -3058,7 +3055,7 @@
       show_captures:     true,
       show_save_buttons: true,
       show_multi_moon:   true,
-      show_area_needs:   true,   // Area "Needs" chips (toggle lives in index.html Settings)
+      show_area_needs:   false,  // Area "Needs" chips + area locking (toggle lives in index.html Settings); off by default
       show_kingdom_moon: true,   // Moon Kingdom row (mirrors app.js); on by default
       overlay_scale:     1,
       notes_scroll_px:   100,
@@ -3445,7 +3442,7 @@
     function refreshAreaReqs() {
       document.querySelectorAll('.zone-areq').forEach(el => { if (el._render) el._render(); });
     }
-    function areaNeedsEnabled() { return !fullState.settings || fullState.settings.show_area_needs !== false; }
+    function areaNeedsEnabled() { return !!(fullState.settings && fullState.settings.show_area_needs); }
 
     // Looks a global name up among the tracker's abilities/captures for its icon.
     const _gIconCache = {};
@@ -3464,56 +3461,63 @@
       return src;
     }
 
-    function buildAreaReqEl(kingdom, area) {
-      const el = document.createElement('div');
+    // Icons for kingdom-specific needs (put the files in assets/needs/).
+    // A missing file just falls back to a text label.
+    const NEED_K_ICONS = {
+      'World Peace': 'WorldPeace.png', 'Top-Hat Tower Access': 'TopHatTower.png',
+      'Post Wiggler': 'PostWiggler.png', 'Post Cheese': 'PostCheese.png',
+      'Post Meat': 'PostMeat.png', 'Shop Access': 'ShopAccess.png', 'Moon Rock': 'MoonRock.png',
+    };
+    function needsToText(n, parentOp) {
+      if (n.leaf) return n.leaf.name;
+      const s = n.kids.map(k => needsToText(k, n.op)).join(n.op === 'and' ? ' + ' : ' or ');
+      return parentOp && parentOp !== n.op ? '(' + s + ')' : s;
+    }
+
+    // onChange(accessible): lets the row lock/unlock itself.
+    function buildAreaReqEl(kingdom, area, onChange) {
+      const el = document.createElement('span');
       el.className = 'zone-areq';
       function leafEl(r) {
         const met = isAreaReqMet(kingdom, r);
         const c = document.createElement('span');
-        c.className = 'areq-leaf ' + (r.scope === 'global' ? 'areq-global' : 'areq-kingdom') + (met ? ' areq-met' : ' areq-missing');
+        c.className = 'areq-leaf ' + (r.scope === 'global' ? 'areq-g' : 'areq-k') + (met ? ' is-met' : '');
         c.setAttribute('role', 'button');
-        if (r.scope === 'global') {
-          const src = globalNeedIcon(r.name);
-          if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; im.className = 'areq-icon'; im.onerror = () => im.remove(); c.appendChild(im); }
-        }
-        const t = document.createElement('span');
-        t.textContent = r.name;
-        c.appendChild(t);
-        c.title = (r.scope === 'global' ? 'Global (counts in every Kingdom)' : kingdom + ' only') + ' - ' + (met ? 'unlocked, click to undo' : 'missing, click to unlock');
+        c.title = r.name + (r.scope === 'global' ? ' (all Kingdoms)' : ' (' + kingdom + ')') + (met ? ' - click to undo' : '');
+        let src = null;
+        if (r.scope === 'global') src = globalNeedIcon(r.name);
+        else if (NEED_K_ICONS[r.name]) src = 'assets/needs/' + NEED_K_ICONS[r.name];
+        const asText = () => { c.classList.add('areq-text'); c.textContent = r.name; };
+        if (src) {
+          const im = document.createElement('img');
+          im.src = src; im.alt = r.name; im.draggable = false;
+          im.onerror = () => { im.remove(); asText(); };
+          c.appendChild(im);
+        } else asText();
         c.addEventListener('click', (e) => { e.stopPropagation(); toggleAreaReq(kingdom, r); });
         return c;
       }
       function nodeEl(n, parentOp) {
         if (n.leaf) return leafEl(n.leaf);
         const g = document.createElement('span');
-        const needParens = parentOp && parentOp !== n.op;
-        g.className = 'areq-group' + (needParens ? ' areq-group--paren' : '');
+        const paren = parentOp && parentOp !== n.op;
+        g.className = 'areq-group' + (paren ? ' is-paren' : '');
         n.kids.forEach((k, i) => {
-          if (i) { const o = document.createElement('span'); o.className = 'areq-op areq-op--' + n.op; o.textContent = n.op.toUpperCase(); g.appendChild(o); }
+          if (i) { const o = document.createElement('span'); o.className = 'areq-sep'; o.textContent = n.op === 'and' ? '+' : '/'; g.appendChild(o); }
           g.appendChild(nodeEl(k, n.op));
         });
         return g;
       }
       el._render = function () {
         el.innerHTML = '';
-        el.style.display = areaNeedsEnabled() ? '' : 'none';
         const tree = getAreaNeeds(kingdom, area);
-        const ok = evalNeeds(kingdom, tree);
-        el.classList.toggle('zone-areq--ok', !!tree && ok);
-        el.classList.toggle('zone-areq--free', !tree);
-        if (!tree) {
-          const f = document.createElement('span');
-          f.className = 'areq-free';
-          f.textContent = 'Free';
-          f.title = 'No entry requirements - only needs the Kingdom';
-          el.appendChild(f);
-          return;
-        }
-        const lab = document.createElement('span');
-        lab.className = 'areq-label';
-        lab.textContent = (ok ? '🔓 ' : '🔒 ') + 'Needs';
-        lab.title = ok ? 'Requirements met' : 'Requirements not met';
-        el.appendChild(lab);
+        const on = areaNeedsEnabled() && !!tree;
+        el.style.display = on ? '' : 'none';
+        const ok = !on || evalNeeds(kingdom, tree);
+        if (onChange) onChange(ok);
+        if (!on) return;
+        el.classList.toggle('is-ok', ok);
+        el.title = 'Needs: ' + needsToText(tree);
         el.appendChild(nodeEl(tree, null));
       };
       el._render();
@@ -5864,7 +5868,7 @@
         nameLabel.classList.toggle('zone-greyed-out', zs.collapsed);
         noteArea.style.display = zs.collapsed ? 'none' : '';
         Array.from(reqsWrap.children).forEach(child => {
-          if (child !== nameLabel) child.style.display = zs.collapsed ? 'none' : '';
+          if (child !== nameLabel && !child.classList.contains('zone-areq')) child.style.display = zs.collapsed ? 'none' : '';
         });
         saveFullState();
       });
@@ -5916,6 +5920,7 @@
         // siblings in reqsWrap are hidden in that case (see the collapse
         // toggle above and the addBtn/dsIcon/subIcon visibility below).
         reqsWrap.appendChild(nameLabel);
+        if (needsEl) reqsWrap.appendChild(needsEl);
 
         // Kingdom subarea icon (e.g. Cascade's "2D" icon) - purely
         // informational, so it's styled distinct/slightly hidden (small,
@@ -6155,14 +6160,23 @@
         // each time.
         if (zs.collapsed) {
           Array.from(reqsWrap.children).forEach(child => {
-            if (child !== nameLabel) child.style.display = 'none';
+            if (child !== nameLabel && !child.classList.contains('zone-areq')) child.style.display = 'none';
           });
         }
       }
+      // "Needs" chip + access lock (see AREA_NEEDS). Until the area's Needs are
+      // met, its + button, note box and requirement icons can't be used.
+      let needsEl = null;
+      function applyAreaAccess(ok) {
+        row.classList.toggle('zone-row--needs-locked', !ok);
+        noteArea.readOnly = !ok;
+        row.querySelectorAll('.zone-req-add').forEach(b => { b.disabled = !ok; });
+      }
       if (kingdom !== PAINTINGS_NOTES_KEY && SUBAREA_ORDER[kingdom] && SUBAREA_ORDER[kingdom].includes(zone)) {
-        row.appendChild(buildAreaReqEl(kingdom, zone));
+        needsEl = buildAreaReqEl(kingdom, zone, applyAreaAccess);
       }
       renderReqIcons();
+      if (needsEl) needsEl._render();
       noteArea._zs = zs;
       noteArea._rerender = renderReqIcons;
 
