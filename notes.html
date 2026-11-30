@@ -102,6 +102,10 @@
     .paintings-fixed.paint-cols4 .paint-grid .zone-row { height: auto; min-height: 128px; overflow: visible; }
     .paintings-fixed .paint-grid textarea.zone-note { flex: 0 0 auto; height: 2.5em !important; max-height: 2.5em; font-size: 14.3px; }
     /* Main Kingdom view header chips (hidden while the Kingdom is collapsed) */
+    /* Locked Kingdom (after Clear): crossed out until right-clicked */
+    .kingdom-col-header.kc-locked .col-title { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #ff4d4d; }
+    .kingdom-col-header.kc-locked > img { opacity: .4; filter: grayscale(.8); }
+    .kingdom-col-header.kc-locked { cursor: pointer; }
     .kc-paint { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; flex: 0 1 auto; min-width: 0; }
     .kingdom-col-header.collapsed .kc-paint { display: none; }
     .paint-chip-icon { width: 14px; height: 14px; object-fit: contain; flex: none; }
@@ -3616,6 +3620,7 @@
       if (!(PAINTINGS_NOTES_KEY in fullState.kingdom_collapsed)) {
         fullState.kingdom_collapsed[PAINTINGS_NOTES_KEY] = false;
       }
+      if (!fullState.kingdom_locked || typeof fullState.kingdom_locked !== 'object') fullState.kingdom_locked = {};
       if (!fullState.painting_notes) fullState.painting_notes = {};
       EXTRA_PAINTING_KINGDOMS.forEach(k => {
         if (!(k in fullState.painting_notes)) fullState.painting_notes[k] = '';
@@ -3746,6 +3751,7 @@
         }
       }
 
+      if (remote.kingdom_locked) fullState.kingdom_locked = Object.assign({}, remote.kingdom_locked);
       if (remote.painting_notes) Object.assign(fullState.painting_notes, remote.painting_notes);
       if (remote.painting_destinations) Object.assign(fullState.painting_destinations, remote.painting_destinations);
       sanitizePaintingState();
@@ -3870,7 +3876,26 @@
     // state: every section INSIDE a Kingdom is uncollapsed first, then the
     // overall Kingdom itself is collapsed (e.g. uncollapse Cap Shop, Orange,
     // Paragoomba, Frog, and Rolling On, then collapse Cap Kingdom overall).
+    // Kingdom "lock" (crossed-out header): set on every Kingdom by Clear, lifted by
+    // right-clicking the header or by any connection that leads into the Kingdom.
+    function setKingdomLocked(key, locked) {
+      if (!fullState.loading_zones || !fullState.loading_zones[key]) return;
+      if (!fullState.kingdom_locked) fullState.kingdom_locked = {};
+      if (!!fullState.kingdom_locked[key] === !!locked) return;
+      fullState.kingdom_locked[key] = !!locked;
+      document.querySelectorAll('#lz-content > .kingdom-col').forEach((col) => {
+        if (col.dataset.kingdom === key) {
+          const h = col.querySelector('.kingdom-col-header');
+          if (h) h.classList.toggle('kc-locked', !!locked);
+        }
+      });
+      saveFullState();
+    }
+    function unlockKingdom(key) { setKingdomLocked(key, false); }
+
     function resetNotesDataOnly() {
+      fullState.kingdom_locked = {};
+      for (const k of Object.keys(fullState.loading_zones)) fullState.kingdom_locked[k] = true;
       for (const kingdom of Object.values(fullState.loading_zones)) {
         for (const zone of Object.values(kingdom.zones)) {
           zone.note = '';
@@ -3985,6 +4010,7 @@
         resetNotesDataOnly();
         buildLoadingZonesContent();
         applyNotesLayout();
+        document.querySelectorAll('.zone-req-add').forEach((b) => { b.classList.add('paint-add-pop'); setTimeout(() => b.classList.remove('paint-add-pop'), 600); });
         requestAnimationFrame(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) {} });
         // Ask the tracker window (app.js) to also reset the Tracker,
         // Connection Map, and Abilities & Captures data. skipConfirm=true
@@ -4057,20 +4083,22 @@
       // Icons (requirements, destinations, chips) pop out RIGHT NOW with the popup,
       // not after the countdown. One class per icon, staggered per Kingdom with a
       // CSS delay - no timers, so it stays cheap on slow machines.
-      (function popIcons() {
+      // Runs for one Kingdom right as it is opened (so the icons are actually visible
+      // while they pop out), then removes them from layout so only the + remains.
+      function popKingdomIcons(k) {
+        if (!k.col || k.col.classList.contains('paintings-fixed')) return;
         const SEL = '.zone-req-icon, .zone-req-pair, .zone-req-kingdom-wrap, .paint-chip, .paint-dest-clear, .pc-conn-icon';
-        const KEEP = '.paint-chip--none, .paint-chip--y, .zone-sub-icon, .zone-darkerside-icon, .zone-req-icon--shop'; // permanent: never animated away
-        kingdoms.forEach((k, ki) => {
-          if (!k.col || k.col.classList.contains('paintings-fixed')) return; // Paintings has its own pass below
-          k.col.querySelectorAll(SEL).forEach((ic) => {
-            if (ic.parentElement && ic.parentElement.closest(SEL)) return; // outer icon only
-            if (ic.matches(KEEP) || ic.closest(KEEP)) return;
-            ic.style.setProperty('--ipd', Math.min(ki * 35, 500) + 'ms');
-            if (getComputedStyle(ic).display === 'inline') ic.style.display = 'inline-block';
-            ic.classList.add('notes-clear-iconpop');
-          });
+        const KEEP = '.paint-chip--none, .paint-chip--y, .zone-sub-icon, .zone-darkerside-icon, .zone-req-icon--shop';
+        k.col.querySelectorAll(SEL).forEach((ic) => {
+          if (ic.parentElement && ic.parentElement.closest(SEL)) return;
+          if (ic.matches(KEEP) || ic.closest(KEEP)) return;
+          ic.style.setProperty('--ipd', '0ms');
+          if (getComputedStyle(ic).display === 'inline') ic.style.display = 'inline-block';
+          ic.classList.add('notes-clear-iconpop');
+          ic.addEventListener('animationend', () => { ic.style.display = 'none'; }, { once: true });
         });
-      })();
+        // Multimoon (Darker Side) text/icon too: the note text is wiped by the note pop.
+      }
 
       // ?? Paintings panel: its own clear animation ??
       // Every row clears BOTH of its sides together (same delay): the source icon + name
@@ -4094,7 +4122,7 @@
             // destination side (icon, text, arrow, connection icon/label) + incoming chips
             const DEST = '.paint-dest-block, .zone-dest-arrow, .zone-dest-name, .paint-dest-clear, .zone-irl-connection-icon, .zone-irl-connection-label, .paint-chip-group, .paint-chip:not(.paint-chip--y):not(.paint-chip--none)';
             outerOnly(Array.from(row.querySelectorAll(DEST)), DEST).forEach((e) => {
-              e.style.setProperty('--ipd', d); if (getComputedStyle(e).display === 'inline') e.style.display = 'inline-block'; e.classList.add('notes-clear-iconpop');
+              e.style.setProperty('--ipd', d); if (getComputedStyle(e).display === 'inline') e.style.display = 'inline-block'; e.classList.add('notes-clear-iconpop'); e.addEventListener('animationend', () => { e.style.display = 'none'; }, { once: true });
             });
           });
         });
@@ -4152,7 +4180,7 @@
         function step() {
           if (i >= kingdoms.length) { saveFullState(); onDone(); return; }
           const k = kingdoms[i];
-          if (k.col) setKingdomColCollapsed(k.col, k.key, false);
+          if (k.col) { setKingdomColCollapsed(k.col, k.key, false); popKingdomIcons(k); }
           sublabel.textContent = 'Opening ' + k.name + '…';
           i++;
           setTimeout(step, UNCOLLAPSE_STEP_MS);
@@ -4250,7 +4278,11 @@
           }
           const k = kingdoms[i];
           const ks = kState[i];
-          if (k.col) setKingdomColCollapsed(k.col, k.key, true);
+          if (k.col) {
+            setKingdomColCollapsed(k.col, k.key, true);
+            const _h = k.col.querySelector('.kingdom-col-header');
+            if (_h && k.key && k.key !== PAINTINGS_NOTES_KEY) _h.classList.add('kc-locked');
+          }
           ks.card.classList.remove('is-active', 'is-done');
           ks.card.classList.add('is-collapsed');
           overallCount.textContent = 'Collapsing ' + k.name + '…';
@@ -4757,6 +4789,7 @@
                 // write Metro's own "(from Isolated Rooftop)" line, since
                 // that's where you actually end up.
                 APC.setPaintingDestination(fullState, kingdom, kingdomKey);
+                if (kingdomKey) unlockKingdom(kingdomKey);
                 const destInfo = kingdomKey ? PAINTING_IRL_INFO[kingdomKey] : null;
                 if (kingdomKey && destInfo) insertPaintingIrlNote(noteArea, kingdomKey, destInfo);
               } else {
@@ -4771,6 +4804,7 @@
                   if (prevItem) removeRequirementText(noteArea, prevItem.name);
                 }
                 APC.setPaintingDestination(fullState, kingdom, kingdomKey);
+                if (kingdomKey) unlockKingdom(kingdomKey);
                 if (kingdomKey) {
                   const item = APC.findItem('kingdoms', kingdomKey);
                   if (item) appendRequirementText(noteArea, item.name);
@@ -5290,6 +5324,12 @@
         header.classList.add('collapsed');
       }
 
+      if (fullState.kingdom_locked && fullState.kingdom_locked[kingdom]) header.classList.add('kc-locked');
+      // Right-click toggles the crossed-out lock; left-click only collapses/expands.
+      header.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        setKingdomLocked(kingdom, !(fullState.kingdom_locked && fullState.kingdom_locked[kingdom]));
+      });
       header.addEventListener('click', () => {
         const willCollapse = zonesRoot.style.display !== 'none';
         zonesRoot.style.display = willCollapse ? 'none' : '';
@@ -5728,6 +5768,7 @@
         // icons that came and went on refresh). Re-render once after pinning.
         const toPin = [];
         APC.detectItemsInText(noteArea.value).forEach((item) => {
+          if (kingdom === 'Darkerside' && item.kind === 'kingdoms') return; // Multimoon text, not a requirement
           const id = item.kind + ':' + item.key;
           if (explicitIds.has(id)) return;
           explicitIds.add(id);
@@ -5757,9 +5798,9 @@
           extraBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             bounce(extraBtn);
-            openMultimoonPicker(zs, () => renderReqIcons());
+            openMultimoonPicker(zs, () => renderReqIcons(), noteArea);
           });
-          reqsWrap.insertBefore(extraBtn, reqsWrap.firstChild);
+          if (!zs.multimoons.length) reqsWrap.insertBefore(extraBtn, reqsWrap.firstChild);
 
           let insertAfter = extraBtn;
           zs.multimoons.forEach((kKey) => {
@@ -5775,8 +5816,10 @@
               e.stopPropagation();
               bounce(img);
               zs.multimoons = zs.multimoons.filter(k => k !== kKey);
+              removeRequirementText(noteArea, kItem.name + ' Multimoon');
               saveFullState();
               renderReqIcons();
+              openMultimoonPicker(zs, () => renderReqIcons(), noteArea);
             });
             reqsWrap.insertBefore(img, insertAfter.nextSibling);
             insertAfter = img;
@@ -6216,7 +6259,7 @@
       .map(key => APC.findItem('kingdoms', key))
       .filter(Boolean);
 
-    function openMultimoonPicker(zs, onChange) {
+    function openMultimoonPicker(zs, onChange, noteArea) {
       document.querySelectorAll('.req-picker-overlay:not(.paint-find-area .req-picker-overlay)').forEach(p => p.remove());
       if (!Array.isArray(zs.multimoons)) zs.multimoons = [];
 
@@ -6279,12 +6322,12 @@
           cell.appendChild(label);
           cell.addEventListener('click', () => {
             bounce(cell);
-            const idx = zs.multimoons.indexOf(item.key);
-            if (idx === -1) zs.multimoons.push(item.key);
-            else zs.multimoons.splice(idx, 1);
+            // Only one Multimoon: pick it, write it into the note, close the menu.
+            zs.multimoons = [item.key];
+            if (noteArea) appendRequirementText(noteArea, item.name + ' Multimoon');
             saveFullState();
             onChange();
-            render();
+            closePicker();
           });
           grid.appendChild(cell);
         });
@@ -8353,6 +8396,7 @@
           // openOneWayChainPicker), which decides what - if anything - gets
           // auto-tagged back on the destination zone.
           if (kind === 'kingdoms' && nowSelected && originKingdom && originZone) {
+            unlockKingdom(item.key);
             openKingdomSubareaPicker(item.key, (viaZoneKey) => {
               const req = zs.requirements.find(r => r.kind === 'kingdoms' && r.key === item.key);
               if (req) req.viaZone = viaZoneKey;
