@@ -476,7 +476,7 @@
           </div>
 
           <div class="settings-row settings-subrow">
-            <span>Area Needs Chips</span>
+            <span>Area Needs</span>
             <label class="toggle-switch">
               <input type="checkbox" id="toggle-area-needs">
               <span class="toggle-track"></span>
@@ -994,14 +994,14 @@
   </script>
   <script>
     // Area Needs Chips (Notes): shows/hides the per-area "Needs" requirement chip.
-    // Same pattern as Collective Shops; defaults to ON when never set.
+    // Same pattern as Collective Shops; defaults to OFF when never set.
     (function () {
       const STATE_KEY = 'tracker_state';
       const toggle = document.getElementById('toggle-area-needs');
       if (!toggle) return;
       function read() {
-        try { return (JSON.parse(localStorage.getItem(STATE_KEY) || '{}').settings || {}).show_area_needs !== false; }
-        catch (e) { return true; }
+        try { return (JSON.parse(localStorage.getItem(STATE_KEY) || '{}').settings || {}).show_area_needs === true; }
+        catch (e) { return false; }
       }
       let desired = read();
       toggle.checked = desired;
