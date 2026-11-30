@@ -103,9 +103,10 @@
     .paintings-fixed .paint-grid textarea.zone-note { flex: 0 0 auto; height: 2.5em !important; max-height: 2.5em; font-size: 14.3px; }
     /* Main Kingdom view header chips (hidden while the Kingdom is collapsed) */
     /* Locked Kingdom (after Clear): crossed out until right-clicked */
-    .kingdom-col-header.kc-locked .col-title { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #ff4d4d; }
+    .kingdom-col-header.kc-locked .col-title { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #e9e4d2; }
     .kingdom-col-header.kc-locked > img { opacity: .4; filter: grayscale(.8); }
-    .kingdom-col-header.kc-locked { cursor: pointer; }
+    .kingdom-col-header.kc-locked { cursor: not-allowed; }
+    .kingdom-col-header.kc-locked .col-title { color: #e9e4d2 !important; }
     .kc-paint { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; flex: 0 1 auto; min-width: 0; }
     .kingdom-col-header.collapsed .kc-paint { display: none; }
     .paint-chip-icon { width: 14px; height: 14px; object-fit: contain; flex: none; }
@@ -4097,7 +4098,18 @@
           ic.classList.add('notes-clear-iconpop');
           ic.addEventListener('animationend', () => { ic.style.display = 'none'; }, { once: true });
         });
-        // Multimoon (Darker Side) text/icon too: the note text is wiped by the note pop.
+        // Once the icons have popped, drop their data and re-render each row so the
+        // icons, the Kingdom tint and (Darker Side) the Multimoon + are back to normal NOW.
+        setTimeout(() => {
+          k.col.querySelectorAll('textarea.zone-note').forEach((na) => {
+            if (!na._zs) return;
+            na._clearing = true; // stop note text from re-pinning icons / re-tinting while it clears
+            na._zs.requirements = [];
+            na._zs.multimoons = [];
+            try { na._rerender(); } catch (e) {}
+          });
+          saveFullState();
+        }, 430);
       }
 
       // ?? Paintings panel: its own clear animation ??
@@ -4112,6 +4124,7 @@
           const outerOnly = (nodes, sel) => nodes.filter(n => !(n.parentElement && n.parentElement.closest(sel)));
           Array.from(col.querySelectorAll('.zone-row')).forEach((row, ri) => {
             const d = Math.min(ri * 45, 900) + 'ms';
+            setTimeout(() => { if (row._paintReset && row.isConnected) row._paintReset(); }, 440 + Math.min(ri * 45, 900));
             // source side
             let src = Array.from(row.querySelectorAll('.paint-src:not(.paint-src--dest)'));
             if (!src.length) {
@@ -4789,7 +4802,6 @@
                 // write Metro's own "(from Isolated Rooftop)" line, since
                 // that's where you actually end up.
                 APC.setPaintingDestination(fullState, kingdom, kingdomKey);
-                if (kingdomKey) unlockKingdom(kingdomKey);
                 const destInfo = kingdomKey ? PAINTING_IRL_INFO[kingdomKey] : null;
                 if (kingdomKey && destInfo) insertPaintingIrlNote(noteArea, kingdomKey, destInfo);
               } else {
@@ -4804,7 +4816,6 @@
                   if (prevItem) removeRequirementText(noteArea, prevItem.name);
                 }
                 APC.setPaintingDestination(fullState, kingdom, kingdomKey);
-                if (kingdomKey) unlockKingdom(kingdomKey);
                 if (kingdomKey) {
                   const item = APC.findItem('kingdoms', kingdomKey);
                   if (item) appendRequirementText(noteArea, item.name);
@@ -5044,6 +5055,15 @@
 
         row.appendChild(noteArea);
         row.appendChild(noteChips);
+        // Used by Clear: puts this Painting back to its never-marked look (dest, note, shading, goofy text).
+        row._paintReset = () => {
+          APC.setPaintingDestination(fullState, kingdom, null);
+          noteArea.value = '';
+          fullState.painting_notes[kingdom] = '';
+          try { noteArea.dispatchEvent(new Event('input')); } catch (e) {}
+          saveFullState();
+          renderDestChip();
+        };
         zonesRoot.appendChild(row);
       });
 
@@ -5328,9 +5348,16 @@
       // Right-click toggles the crossed-out lock; left-click only collapses/expands.
       header.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        setKingdomLocked(kingdom, !(fullState.kingdom_locked && fullState.kingdom_locked[kingdom]));
+        if (!(fullState.kingdom_locked && fullState.kingdom_locked[kingdom])) return;
+        setKingdomLocked(kingdom, false);
+        // The first right-click also opens it, like a left-click on an unlocked Kingdom.
+        zonesRoot.style.display = '';
+        header.classList.remove('collapsed');
+        fullState.kingdom_collapsed[kingdom] = false;
+        saveFullState();
       });
       header.addEventListener('click', () => {
+        if (fullState.kingdom_locked && fullState.kingdom_locked[kingdom]) return; // crossed out: can't be opened
         const willCollapse = zonesRoot.style.display !== 'none';
         zonesRoot.style.display = willCollapse ? 'none' : '';
         header.classList.toggle('collapsed', willCollapse);
@@ -5394,7 +5421,7 @@
           const item = APC.findItem('kingdoms', explicit.key);
           if (item) return item.color;
         }
-        const detected = APC.detectItemsInText(noteArea.value).find(i => i.kind === 'kingdoms');
+        const detected = noteArea._clearing ? null : APC.detectItemsInText(noteArea.value).find(i => i.kind === 'kingdoms');
         return detected ? detected.color : null;
       }
 
@@ -5767,7 +5794,7 @@
         // turned into a real, saved chip (no more faded dashed "detected"
         // icons that came and went on refresh). Re-render once after pinning.
         const toPin = [];
-        APC.detectItemsInText(noteArea.value).forEach((item) => {
+        (noteArea._clearing ? [] : APC.detectItemsInText(noteArea.value)).forEach((item) => {
           if (kingdom === 'Darkerside' && item.kind === 'kingdoms') return; // Multimoon text, not a requirement
           const id = item.kind + ':' + item.key;
           if (explicitIds.has(id)) return;
@@ -5840,6 +5867,8 @@
         }
       }
       renderReqIcons();
+      noteArea._zs = zs;
+      noteArea._rerender = renderReqIcons;
 
       top.appendChild(reqsWrap);
       row.appendChild(top);
@@ -8397,14 +8426,17 @@
           // auto-tagged back on the destination zone.
           if (kind === 'kingdoms' && nowSelected && originKingdom && originZone) {
             unlockKingdom(item.key);
-            openKingdomSubareaPicker(item.key, (viaZoneKey) => {
+            const _single = fullState.loading_zones[item.key] && Object.keys(fullState.loading_zones[item.key].zones).length === 1;
+            const _askArea = _single ? ((k, cb) => cb(Object.keys(fullState.loading_zones[k].zones)[0])) : openKingdomSubareaPicker;
+            const _askOneWay = (item.key === 'Darkerside') ? ((cb) => cb('no')) : openOneWayChainPicker;
+            _askArea(item.key, (viaZoneKey) => {
               const req = zs.requirements.find(r => r.kind === 'kingdoms' && r.key === item.key);
               if (req) req.viaZone = viaZoneKey;
 
               const destKingdomData = fullState.loading_zones[item.key];
               const destZs = destKingdomData && destKingdomData.zones[viaZoneKey];
 
-              openOneWayChainPicker((answer) => {
+              _askOneWay((answer) => {
                 if (destZs) {
                   if (answer === 'yes') {
                     // "Will collapse the destination" - grey it out exactly
