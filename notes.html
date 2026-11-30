@@ -21,17 +21,17 @@
   </style>
   <style>
     /* Area "Needs" chip (AREA_NEEDS) */
-    .zone-areq { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 1px 3px; height: 18px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.16); border-radius: 4px; background: rgba(0,0,0,.25); flex: 0 0 auto; vertical-align: middle; }
-    .zone-areq.is-ok { border-color: rgba(120,200,140,.5); }
-    .areq-group { display: inline-flex; align-items: center; gap: 2px; }
-    .areq-group.is-paren { padding: 0 2px; border-left: 1px solid rgba(255,255,255,.25); border-right: 1px solid rgba(255,255,255,.25); border-radius: 2px; }
-    .areq-sep { font-size: 9px; line-height: 1; color: rgba(255,255,255,.4); padding: 0 1px; }
-    .areq-leaf { display: inline-flex; align-items: center; justify-content: center; height: 14px; min-width: 14px; cursor: pointer; user-select: none; border-bottom: 2px solid transparent; opacity: .5; filter: grayscale(.7); }
-    .areq-leaf img { height: 13px; width: auto; max-width: 18px; object-fit: contain; display: block; }
-    .areq-leaf.areq-text { padding: 0 3px; font-size: 9px; line-height: 12px; color: #ddd; }
+    .zone-areq { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px 6px; height: 30px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; background: rgba(0,0,0,.3); flex: 0 0 auto; vertical-align: middle; }
+    .zone-areq.is-ok { border-color: rgba(120,200,140,.6); }
+    .areq-group { display: inline-flex; align-items: center; gap: 4px; }
+    .areq-group.is-paren { padding: 0 4px; border-left: 1px solid rgba(255,255,255,.3); border-right: 1px solid rgba(255,255,255,.3); border-radius: 3px; }
+    .areq-sep { font-size: 14px; line-height: 1; color: rgba(255,255,255,.5); padding: 0 2px; }
+    .areq-leaf { display: inline-flex; align-items: center; justify-content: center; height: 24px; min-width: 24px; cursor: pointer; user-select: none; border-bottom: 3px solid transparent; opacity: .5; filter: grayscale(.7); }
+    .areq-leaf img { height: 22px; width: auto; max-width: 32px; object-fit: contain; display: block; }
+    .areq-leaf.areq-text { padding: 0 6px; font-size: 13px; line-height: 20px; color: #ddd; white-space: nowrap; }
     .areq-leaf:hover { opacity: .85; }
     .areq-leaf.is-met { opacity: 1; filter: none; border-bottom-color: #6fcf8a; }
-    .areq-leaf.areq-k { border-radius: 2px; }
+    .areq-leaf.areq-k { border-radius: 3px; }
     .zone-row--needs-locked .zone-note { opacity: .4; pointer-events: none; }
     .zone-row--needs-locked .zone-req-add, .zone-row--needs-locked .zone-req-icon,
     .zone-row--needs-locked .zone-sub-icon { opacity: .35; pointer-events: none; }
@@ -3446,8 +3446,22 @@
 
     // Looks a global name up among the tracker's abilities/captures for its icon.
     const _gIconCache = {};
+    // Direct name -> icon file (assets/ability/<key>.png or assets/capture/<key>.png).
+    const GLOBAL_NEED_ICONS = {
+      'Crouch': 'ability/Crouch', 'Swim': 'ability/AbilitySwim', 'Climb': 'ability/Climb',
+      'Wall Jump': 'ability/Wall_Jump', 'Ground Pound': 'ability/Ground_Pound',
+      'Talk to NPCs': 'ability/AbilityNPCTalking', 'Scarecrows': 'ability/AbilityScarecrows',
+      'Rocket': 'capture/Rocket_Capture',
+      'Jaxi': 'capture/Jaxi_Capture', 'Zipper': 'capture/Zipper_Capture', 'RC Car': 'capture/RC_Car_Capture',
+      'Scooter': 'capture/Scooter_Capture', 'Taxi': 'capture/Taxi_Capture', 'Pole': 'capture/Pole_Capture',
+      'Manhole': 'capture/Manhole_Capture', 'Tyfoo': 'capture/Ty-foo_Capture',
+      'Hammer Bro': 'capture/Hammer_Bro_Capture', 'Wire': 'capture/Spark_pylon_Capture',
+      'Pokio': 'capture/Pokio_Capture', 'Yoshi': 'capture/Yoshi_Capture', 'Gushen': 'capture/Gushen_Capture',
+      'Paragoomba': 'capture/Paragoomba_Capture',
+    };
     function globalNeedIcon(name) {
       if (name in _gIconCache) return _gIconCache[name];
+      if (GLOBAL_NEED_ICONS[name]) return (_gIconCache[name] = 'assets/' + GLOBAL_NEED_ICONS[name] + '.png');
       let src = null;
       try {
         const want = (GLOBAL_ICON_ALIASES[name] || name).toLowerCase();
