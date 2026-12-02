@@ -3299,7 +3299,9 @@
       },
       'Lake': { 'Zipper': 'gZipper', 'Poison Waves': 'kMoon Rock' },
       'Wooded': {
-        'Flooded Pipes': 'gSwim', 'Rocket': 'kPost Spewart AND gRocket', 'Vine Clouds': 'gClimb',
+        'Flooded Pipes': 'gSwim', 'Rocket': 'kPost Spewart AND gRocket', 'Vine Clouds': 'kWorld Peace AND gClimb',
+        'Tank': 'kPost Spewart', 'Treasure Room': 'kPost Spewart',
+        'Flower Road': "kPost Spewart OR gHigh Jump",
         'Invisible': 'kMoon Rock', 'Breakdown': 'kMoon Rock', 'Sheep': 'kMoon Rock',
       },
       'Lost': { 'Wiggler': 'kMoon Rock', 'Klepto': 'kMoon Rock' },
@@ -3313,6 +3315,7 @@
         'Dark': 'kMoon Rock', 'Scaffolding': 'kMoon Rock', 'Scooter': 'kMoon Rock',
       },
       'Snow': {
+        'Outfit': 'gClimb OR gWall Jump',
         'Capless': 'kWorld Peace AND gScarecrows', 'Rocket Flower': 'kWorld Peace',
         'Tracewalking': 'kWorld Peace', 'Puzzle': 'kWorld Peace AND gTyfoo',
         'Clouds': 'kWorld Peace AND gClimb', 'Iceburn Circuit': 'kMoon Rock', 'Flower Road': 'kMoon Rock',
@@ -3464,7 +3467,7 @@
     // Direct name -> icon file (assets/ability/<key>.png or assets/capture/<key>.png).
     const GLOBAL_NEED_ICONS = {
       'Crouch': 'ability/Crouch', 'Swim': 'ability/AbilitySwim', 'Climb': 'ability/Climb',
-      'Wall Jump': 'ability/Wall_Jump', 'Ground Pound': 'ability/Ground_Pound',
+      'Wall Jump': 'ability/Wall_Jump', 'High Jump': 'ability/Ground_Pound_Jump', 'Ground Pound': 'ability/Ground_Pound',
       'Talk to NPCs': 'ability/AbilityNPCTalking', 'Scarecrows': 'ability/AbilityScarecrows',
       'Rocket': 'capture/Rocket_Capture',
       'Jaxi': 'capture/Jaxi_Capture', 'Zipper': 'capture/Zipper_Capture', 'RC Car': 'capture/RC_Car_Capture',
