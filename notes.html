@@ -3294,17 +3294,17 @@
         'Swings': 'kMoon Rock', 'Windy': 'kMoon Rock',
       },
       'Sand': {
-        'Employees': 'gCrouch', 'Jaxi Ruins': 'gJaxi', 'Sphynx': 'gTalk to NPCs', 'Rocket': 'gRocket',
+        'Employees': 'gCrouch', 'Jaxi Ruins': 'gJaxi', 'Sphynx': 'gTalk to NPCs', 'Rocket': 'kWorld Peace AND gRocket',
         'Gushen': 'kMoon Rock', 'Moving Platform': 'kMoon Rock', 'Colossal Ruins': 'kMoon Rock',
       },
       'Lake': { 'Zipper': 'gZipper', 'Poison Waves': 'kMoon Rock' },
       'Wooded': {
-        'Flooded Pipes': 'gSwim', 'Rocket': 'gRocket', 'Vine Clouds': 'gClimb',
+        'Flooded Pipes': 'gSwim', 'Rocket': 'kPost Spewart AND gRocket', 'Vine Clouds': 'gClimb',
         'Invisible': 'kMoon Rock', 'Breakdown': 'kMoon Rock', 'Sheep': 'kMoon Rock',
       },
-      'Lost': { 'Shop': 'gWall Jump', 'Wiggler': 'kMoon Rock', 'Klepto': 'kMoon Rock' },
+      'Lost': { 'Wiggler': 'kMoon Rock', 'Klepto': 'kMoon Rock' },
       'Metro': {
-        'RC Car': 'gRC Car OR gScooter',
+        'RC Car': "kPost Wiggler AND 'gRC Car OR gScooter'",
         'Bullet Billding': 'kPost Wiggler', 'Dino': 'kPost Wiggler', 'Outfit': 'kPost Wiggler',
         'People': 'kPost Wiggler', 'Slots': 'kPost Wiggler', '2D': 'kWorld Peace',
         'Taxi': "kPost Wiggler AND 'gTaxi OR gPole'",
@@ -3318,8 +3318,8 @@
         'Clouds': 'kWorld Peace AND gClimb', 'Iceburn Circuit': 'kMoon Rock', 'Flower Road': 'kMoon Rock',
       },
       'Seaside': {
-        'Sandy Bottom': 'gSwim', 'Lava Rising': 'gSwim', 'Gushen': 'gGushen',
-        'Sphynx': 'gSwim AND gTalk to NPCs', 'Rocket': 'gRocket',
+        'Sandy Bottom': 'gSwim', 'Lava Rising': 'gSwim',
+        'Sphynx': "gSwim AND 'gTalk to NPCs OR gCheep Cheep'", 'Rocket': 'gRocket',
         'Pokio': 'kMoon Rock', 'Spinning Maze': 'kMoon Rock',
       },
       'Luncheon': {
@@ -3327,7 +3327,7 @@
         'Spinning Athletics': 'kPost Cheese AND gScarecrows', 'Veggie Room': 'kPost Meat',
         'Lava Islands': 'kMoon Rock', 'Volcano Cave': 'kMoon Rock', 'Gears': 'kMoon Rock',
       },
-      'Ruined': { "Chargin' Chuck": 'kMoon Rock' },
+      'Ruined': { "Chargin' Chuck": 'kMoon Rock', 'Rocket': 'kWorld Peace AND gRocket' },
       "Bowser's": {
         'Shop': 'gWire OR kShop Access', 'Outfit': 'gWire OR kShop Access',
         'Jizo': 'kWorld Peace AND gWire', 'Treasure Room': 'kWorld Peace',
@@ -3344,6 +3344,7 @@
       'Darkside': { 'Breakdown': 'gScarecrows', 'Invisible': 'gScarecrows', 'Vanishing': 'gScarecrows' },
       'Moon': { 'Sphynx': 'gTalk to NPCs', 'Swings': 'kMoon Rock', '2D Snowman': 'kMoon Rock' },
       'Cloud': { '2D Cube': 'kMoon Rock' },
+      'Deep Woods': { 'Vines': 'gClimb' },
     };
 
     // Optional: when a global name differs from the capture/ability's name in
@@ -3420,7 +3421,20 @@
     function isAreaReqMet(kingdom, req) {
       const st = areaReqStore();
       if (req.scope === 'global') return !!st.global[req.name];
-      return !!(st.kingdom[kingdom] && st.kingdom[kingdom][req.name]);
+      return !!(st.kingdom[kingdom] && st.kingdom[kingdom][req.name]) || isAreaReqImplied(kingdom, req);
+    }
+    // One-way implications inside a Kingdom: Moon Rock => World Peace,
+    // and World Peace (or Moon Rock) => every 'Post X'. Never the reverse.
+    function isAreaReqExplicit(kingdom, name) {
+      const k = areaReqStore().kingdom[kingdom];
+      return !!(k && k[name]);
+    }
+    function isAreaReqImplied(kingdom, req) {
+      if (req.scope !== 'kingdom' || isAreaReqExplicit(kingdom, req.name)) return false;
+      if (req.name === 'World Peace') return isAreaReqExplicit(kingdom, 'Moon Rock');
+      if (/^Post\s/i.test(req.name))
+        return isAreaReqExplicit(kingdom, 'World Peace') || isAreaReqExplicit(kingdom, 'Moon Rock');
+      return false;
     }
     function evalNeeds(kingdom, node) {
       if (!node) return true;
@@ -3433,6 +3447,7 @@
       if (req.scope === 'global') {
         if (st.global[req.name]) delete st.global[req.name]; else st.global[req.name] = true;
       } else {
+        if (isAreaReqImplied(kingdom, req)) return; // implied by Moon Rock / World Peace: untick that instead
         if (!st.kingdom[kingdom]) st.kingdom[kingdom] = {};
         if (st.kingdom[kingdom][req.name]) delete st.kingdom[kingdom][req.name]; else st.kingdom[kingdom][req.name] = true;
       }
@@ -3457,7 +3472,7 @@
       'Manhole': 'capture/Manhole_Capture', 'Tyfoo': 'capture/Ty-foo_Capture',
       'Hammer Bro': 'capture/Hammer_Bro_Capture', 'Wire': 'capture/Spark_pylon_Capture',
       'Pokio': 'capture/Pokio_Capture', 'Yoshi': 'capture/Yoshi_Capture', 'Gushen': 'capture/Gushen_Capture',
-      'Paragoomba': 'capture/Paragoomba_Capture',
+      'Paragoomba': 'capture/Paragoomba_Capture', 'Cheep Cheep': 'capture/Cheep_Cheep_Capture',
     };
     function globalNeedIcon(name) {
       if (name in _gIconCache) return _gIconCache[name];
@@ -3480,7 +3495,7 @@
     const NEED_K_ICONS = {
       'World Peace': 'WorldPeace.png', 'Top-Hat Tower Access': 'TopHatTower.png',
       'Post Wiggler': 'PostWiggler.png', 'Post Cheese': 'PostCheese.png',
-      'Post Meat': 'PostMeat.png', 'Shop Access': 'ShopAccess.png', 'Moon Rock': 'MoonRock.png',
+      'Post Meat': 'PostMeat.png', 'Post Spewart': 'PostSpewart.png', 'Shop Access': 'ShopAccess.png', 'Moon Rock': 'MoonRock.png',
     };
     function needsToText(n, parentOp) {
       if (n.leaf) return n.leaf.name;
@@ -3497,7 +3512,7 @@
         const c = document.createElement('span');
         c.className = 'areq-leaf ' + (r.scope === 'global' ? 'areq-g' : 'areq-k') + (met ? ' is-met' : '');
         c.setAttribute('role', 'button');
-        c.title = r.name + (r.scope === 'global' ? ' (all Kingdoms)' : ' (' + kingdom + ')') + (met ? ' - click to undo' : '');
+        c.title = r.name + (r.scope === 'global' ? ' (all Kingdoms)' : ' (' + kingdom + ')') + (met ? (isAreaReqImplied(kingdom, r) ? ' - unlocked by World Peace / Moon Rock' : ' - click to undo') : '');
         let src = null;
         if (r.scope === 'global') src = globalNeedIcon(r.name);
         else if (NEED_K_ICONS[r.name]) src = 'assets/needs/' + NEED_K_ICONS[r.name];
