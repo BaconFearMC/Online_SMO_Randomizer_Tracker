@@ -475,6 +475,22 @@
             </label>
           </div>
 
+          <div class="settings-row">
+            <span>Hint Art Tracker</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-hint-art-tracker">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
+          <div class="settings-row settings-subrow">
+            <span>Dark Side Hint Arts</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-hint-art-darkside">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
           <div class="settings-row settings-subrow">
             <span>Area Needs</span>
             <label class="toggle-switch">
@@ -849,7 +865,7 @@
   <!-- ── Icon Picker (appended to body by JS) ──────────────────── -->
 
   <script src="sync.js"></script>
-  <script src="apc-data.js?v=10"></script>
+  <script src="apc-data.js?v=11"></script>
   <script src="app.js?v=3"></script>
   <script src="spoiler-log.js?v=1"></script>
   <script src="mirror-settings.js"></script>
@@ -948,6 +964,65 @@
       irlToggle.addEventListener('change', () => {
         writePaintingIrlInfo(irlToggle.checked);
       });
+    })();
+  </script>
+  <script>
+    // Hint Art Tracker + Dark Side Hint Arts (Notes). Same self-contained
+    // pattern as In-World Info / Collective Shops: only touches
+    // settings.hint_art_tracker / settings.hint_art_darkside in 'tracker_state'
+    // and re-asserts both on every write so app.js saves can't drop them.
+    // Tracker defaults ON, Dark Side defaults OFF when never set.
+    (function () {
+      const STATE_KEY = 'tracker_state';
+      const DEFS = { hint_art_tracker: true, hint_art_darkside: false };
+      const toggles = {
+        hint_art_tracker: document.getElementById('toggle-hint-art-tracker'),
+        hint_art_darkside: document.getElementById('toggle-hint-art-darkside'),
+      };
+      if (!toggles.hint_art_tracker || !toggles.hint_art_darkside) return;
+      function read() {
+        let s = {};
+        try { s = (JSON.parse(localStorage.getItem(STATE_KEY) || '{}').settings) || {}; } catch (e) { }
+        const out = {};
+        for (const k of Object.keys(DEFS)) out[k] = (typeof s[k] === 'boolean') ? s[k] : DEFS[k];
+        return out;
+      }
+      let desired = read();
+      function paint() {
+        toggles.hint_art_tracker.checked = desired.hint_art_tracker;
+        toggles.hint_art_darkside.checked = desired.hint_art_darkside;
+        // Dark Side pages only make sense while the tracker itself is on.
+        toggles.hint_art_darkside.disabled = !desired.hint_art_tracker;
+        toggles.hint_art_darkside.closest('.settings-row').style.opacity = desired.hint_art_tracker ? '' : '.5';
+      }
+      paint();
+      const prevSetItem = localStorage.setItem.bind(localStorage);
+      localStorage.setItem = function (key, value) {
+        if (key === STATE_KEY) {
+          try {
+            const parsed = JSON.parse(value);
+            if (!parsed.settings) parsed.settings = {};
+            for (const k of Object.keys(DEFS)) parsed.settings[k] = desired[k];
+            value = JSON.stringify(parsed);
+          } catch (e) { }
+        }
+        return prevSetItem(key, value);
+      };
+      window.addEventListener('storage', (e) => {
+        if (e.key === STATE_KEY) { desired = read(); paint(); }
+      });
+      function write(k, v) {
+        desired[k] = v;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+          if (!parsed.settings) parsed.settings = {};
+          parsed.settings[k] = v;
+          localStorage.setItem(STATE_KEY, JSON.stringify(parsed));
+        } catch (e) { }
+        paint();
+      }
+      toggles.hint_art_tracker.addEventListener('change', () => write('hint_art_tracker', toggles.hint_art_tracker.checked));
+      toggles.hint_art_darkside.addEventListener('change', () => write('hint_art_darkside', toggles.hint_art_darkside.checked));
     })();
   </script>
   <script>
