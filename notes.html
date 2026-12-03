@@ -467,6 +467,17 @@
     }
     .notes-page-header h2 { font-size: 1.1rem; }
     #lz-content { padding: 16px; }
+    /* Page-level controls live in one bar at the bottom of the page. */
+    .notes-bottom-bar {
+      --bottom-bar-left-inset: 0px; /* raise if a footer credit overlaps the left edge */
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; flex-shrink: 0;
+      padding: 6px 18px 6px calc(18px + var(--bottom-bar-left-inset));
+      border-top: 1px solid var(--border); background: var(--bg); position: relative; z-index: 60;
+    }
+    .notes-bottom-bar .notes-page-header { display: contents; }
+    .notes-bottom-bar .notes-page-header h2 { order: 0; font-size: 1rem; margin: 0; }
+    .notes-bottom-bar .lz-toolbar { order: 1; border: 0 !important; background: none !important; padding: 0 !important; margin: 0 !important; }
+    .notes-bottom-bar .modal-header-actions { order: 2; margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
     /* ── Notes sync menu (small floating dropdown off the Sync button) ── */
     #notes-sync-menu-wrap {
@@ -2457,19 +2468,37 @@
       border-bottom: 1px solid var(--border, #444); }
     #hint-art-tracker.hat-collapsed .hat-header { border-bottom: 0; }
     .hat-title { font-weight: 700; font-size: 1.1em; margin-right: auto; white-space: nowrap; }
-    .hat-tabs { display: flex; gap: 4px; }
-    .hat-tab { background: var(--panel, #222); color: inherit; font: inherit; font-size: .85em;
-      border: 1px solid var(--border, #444); border-radius: 12px; padding: 1px 9px; cursor: pointer; white-space: nowrap; }
-    .hat-tab:hover { border-color: var(--accent, #8ab4ff); }
-    .hat-tab.active { background: var(--accent, #8ab4ff); border-color: var(--accent, #8ab4ff); color: #111; font-weight: 700; }
-    .hat-tabs[hidden] { display: none; }
     .hat-collapse { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 4px; opacity: .8; }
     .hat-collapse:hover { opacity: 1; }
     .hat-body { overflow: hidden; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     #hint-art-tracker.hat-collapsed .hat-body { display: none; }
     .hat-slider { display: flex; width: 100%; flex: 1 1 auto; min-height: 0; transition: transform .28s ease; }
     .hat-page { flex: 0 0 100%; width: 100%; box-sizing: border-box; padding: 6px; overflow-y: auto; }
-    .hat-grid { display: grid; grid-template-columns: repeat(var(--hat-cols, 3), minmax(0, 1fr)); gap: 6px; }
+    .hat-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: start; }
+    .hat-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .hat-castle-row { display: flex; justify-content: center; margin-top: 6px; }
+    .hat-castle-row > .hat-card { width: calc((100% - 6px) / 2); }
+    .hat-name { font-size: .8em; font-weight: 700; line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hat-dot.viewed { background: #1b7a36; }
+    /* Slider-style page switch */
+    .hat-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 2px;
+      background: var(--panel, #222); border: 1px solid var(--border, #444); border-radius: 14px; color: inherit; font: inherit; font-size: .8em; cursor: pointer; }
+    .hat-switch[hidden] { display: none; }
+    .hat-switch:focus-visible { outline: 2px solid var(--accent, #8ab4ff); outline-offset: 2px; }
+    .hat-sw-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc(50% - 2px); border-radius: 12px;
+      background: var(--accent, #8ab4ff); transition: transform .22s ease; }
+    .hat-switch.is-dark .hat-sw-thumb { transform: translateX(100%); }
+    .hat-sw-opt { position: relative; z-index: 1; padding: 1px 9px; text-align: center; white-space: nowrap; opacity: .75; transition: color .2s, opacity .2s; }
+    .hat-sw-opt.active { color: #111; font-weight: 700; opacity: 1; }
+    /* Kingdom header chips for Hint Arts that lead to that Kingdom */
+    .kc-hintchips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 8px; min-width: 0; }
+    .kc-hintchips:empty { display: none; }
+    .kingdom-col-header.collapsed .kc-hintchips { display: none; }
+    .kc-hintchip { display: inline-flex; align-items: center; gap: 4px; font-size: .72em; font-weight: 600; line-height: 1.2;
+      padding: 1px 7px 1px 3px; border-radius: 10px; background: rgba(61,220,106,.16); border: 1px solid rgba(61,220,106,.5); color: var(--text, #e8e8ee); }
+    .kc-hintchip img { width: 14px; height: 14px; object-fit: contain; flex: 0 0 auto; }
+    .kc-hintchip-off { opacity: .4; filter: grayscale(1); background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.2); }
+    .kc-hintnone { font-size: .72em; font-style: italic; opacity: .6; }
     .hat-card { display: flex; flex-direction: column; gap: 3px; min-width: 0;
       background: var(--panel, #222); border: 1px solid var(--border, #444); border-radius: 6px; padding: 3px; }
     .hat-img-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #0006; }
@@ -2485,7 +2514,7 @@
     .hat-eye .hat-eye-open { display: none; }
     .hat-eye.on .hat-eye-open { display: block; }
     .hat-eye.on .hat-eye-closed { display: none; }
-    .hat-num { position: absolute; bottom: 2px; left: 3px; font-size: .75em; font-weight: 700; padding: 0 4px;
+    .hat-num { position: absolute; bottom: 3px; left: 3px; font-size: .8em; font-weight: 700; padding: 0 4px;
       background: rgba(0,0,0,.65); border-radius: 8px; pointer-events: none; }
     .hat-inds { display: flex; flex-direction: column; gap: 2px; font-size: .78em; line-height: 1.15; }
     .hat-ind { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2494,6 +2523,10 @@
   </style>
 </head>
 <body class="notes-page">
+  <div class="lz-scroll-wrap">
+    <div id="lz-content"></div>
+  </div>
+  <div class="notes-bottom-bar" id="notes-bottom-bar">
   <div class="notes-page-header">
     <h2>Loading Zone Notes</h2>
     <div class="modal-header-actions">
@@ -2516,8 +2549,6 @@
       <button class="ctrl-btn gear-btn" id="notes-page-settings">⚙</button>
     </div>
   </div>
-  <div class="lz-scroll-wrap">
-    <div id="lz-content"></div>
   </div>
 
   <script src="sync.js"></script>
@@ -4806,7 +4837,8 @@
         applyNotesLayout();
       });
 
-      scrollWrap.parentElement.insertBefore(bar, scrollWrap);
+      const _bb = document.getElementById('notes-bottom-bar');
+      if (_bb) _bb.appendChild(bar); else scrollWrap.parentElement.appendChild(bar);
     }
 
     // ── Build kingdom list ──────────────────────────────────────────
@@ -4842,6 +4874,7 @@
       // The main "+" menu only (not Shop-sale / kingdom-only / subarea / one-way popups).
       return document.querySelector('body > .req-picker-overlay:not(.req-picker-overlay--kingdom-only):not(.req-picker-overlay--sale):not(.req-picker-overlay--subarea):not(.req-picker-overlay--oneway)');
     }
+    function notesBottomInset() { const b = document.getElementById('notes-bottom-bar'); return b ? b.offsetHeight : 0; }
     function positionPaintingsColumn() {
       const content = document.getElementById('lz-content');
       const cols = Array.from(document.querySelectorAll('body > .kingdom-col.paintings-fixed'));
@@ -4878,7 +4911,7 @@
       imp('height', 'auto');
       imp('margin', '0');
       imp('transform', 'none');
-      imp('max-height', abrH ? abrH + 'px' : Math.max(160, window.innerHeight - top - 4) + 'px');
+      imp('max-height', abrH ? abrH + 'px' : Math.max(160, window.innerHeight - top - 4 - notesBottomInset()) + 'px');
       fitPaintingsGrid(col);
       // Overflow guard for the side panel: if rows still don't fit, shrink them until they do.
       if (col.classList.contains('paint-abridged')) {
@@ -5651,6 +5684,7 @@
         header.appendChild(holder);
         mainPaintChips.push({ el: holder, fn: upd });
       }
+      { const hc = document.createElement('span'); hc.className = 'kc-hintchips'; hc.dataset.kingdom = kingdom; header.appendChild(hc); }
       header.appendChild(chevron);
 
       const zoneEntries = orderedZoneEntries(kingdom, data.zones);
@@ -9465,13 +9499,14 @@
       const hit = APC.KINGDOMS.find(k => k.key.toLowerCase().replace(/[^a-z]/g, '') === want);
       return hit ? hit.key : null;
     }
+    function hintNorm(x) { return String(x || '').toLowerCase().replace(/[^a-z]/g, ''); }
     function hintEntries(page) {
       if (page === 'dark') {
         return Object.keys(APC.DARKSIDE_ART_ICON_MAP).map(n => ({
-          id: 'dark:' + n, num: n, start: HINT_DARK_KEY,
+          id: 'dark:' + n, num: Number(n), start: HINT_DARK_KEY,
           dest: hintKingdomKey(APC.DARKSIDE_ART_ICON_MAP[n]),
           imgs: ['assets/hintarts/' + n + '.png'],
-        }));
+        })).sort((p, q) => p.num - q.num);
       }
       return Object.keys(APC.KINGDOM_ART_ICON_SWAP).map(slug => {
         const start = hintKingdomKey(slug);
@@ -9482,9 +9517,11 @@
         if (slug === 'bowsers') names.push('Bowser', "Bowser's");
         const imgs = [];
         names.filter(Boolean).forEach(nm => { const p = 'assets/hintarts/' + nm + '.png'; if (!imgs.includes(p)) imgs.push(p); });
-        return { id: 'main:' + slug, start, dest: hintKingdomKey(APC.KINGDOM_ART_ICON_SWAP[slug]), imgs };
+        return { id: 'main:' + slug, slug, start, dest: hintKingdomKey(APC.KINGDOM_ART_ICON_SWAP[slug]), imgs };
       });
     }
+    // Mushroom Kingdom's Hint Art is "Peach's Castle" and is tracked by hand only.
+    function hintIsCastle(e) { return !e.num && hintNorm(e.start).indexOf('mushroom') === 0; }
     function hintViewed() {
       try { return JSON.parse(localStorage.getItem(HINT_VIEWED_KEY) || '{}') || {}; } catch (e) { return {}; }
     }
@@ -9514,11 +9551,13 @@
     }
 
     function buildHintCard(e, viewed) {
+      const castle = hintIsCastle(e);
       const card = document.createElement('div');
-      card.className = 'hat-card';
+      card.className = 'hat-card' + (castle ? ' hat-castle' : '');
       card.dataset.hintId = e.id;
       card.dataset.start = e.start;
       card.dataset.dest = e.dest || '';
+      if (castle) card.dataset.castle = '1';
 
       const wrap = document.createElement('div');
       wrap.className = 'hat-img-wrap';
@@ -9535,9 +9574,10 @@
       ki.title = 'Found in ' + hintKingdomLabel(e.start);
       wrap.appendChild(ki);
 
+      // Bottom-left, inside the image: Dark Side Hint Art number.
       if (e.num) {
         const num = document.createElement('span');
-        num.className = 'hat-num'; num.textContent = '#' + e.num;
+        num.className = 'hat-num'; num.textContent = e.num;
         wrap.appendChild(num);
       }
 
@@ -9555,46 +9595,134 @@
         eye.title = on ? 'Viewed (click to unmark)' : 'Not viewed yet (click to mark viewed)';
         eye.setAttribute('aria-pressed', on ? 'true' : 'false');
         hintSetViewed(e.id, on);
+        refreshHintArtIndicators();
       });
       ['mousedown', 'mouseup', 'dblclick', 'contextmenu', 'auxclick'].forEach(t =>
         eye.addEventListener(t, ev => ev.stopPropagation()));
       wrap.appendChild(eye);
       card.appendChild(wrap);
 
+      // Starting kingdom's name under the image (Main page only).
+      if (!e.num) {
+        const nm = document.createElement('div');
+        nm.className = 'hat-name';
+        nm.textContent = castle ? "Peach's Castle" : hintKingdomLabel(e.start);
+        nm.title = nm.textContent;
+        card.appendChild(nm);
+      }
+
       const inds = document.createElement('div');
       inds.className = 'hat-inds';
-      inds.innerHTML =
-        '<div class="hat-ind" data-ind="view"><span class="hat-dot"></span><span>Viewable</span></div>' +
-        '<div class="hat-ind" data-ind="reward"><span class="hat-dot"></span><span>Reward</span></div>';
+      inds.innerHTML = '<div class="hat-ind" data-ind="view"><span class="hat-dot"></span><span class="hat-ind-text">Viewable</span></div>';
       card.appendChild(inds);
       return card;
     }
 
+    const HINT_MAIN_LEFT = ['cap', 'lake', 'wooded', 'snow', 'seaside'];
+    const HINT_MAIN_RIGHT = ['moon', 'sand', 'metro', 'bowsers', 'luncheon'];
+
     function buildHintPage(page) {
       const pg = document.createElement('div');
       pg.className = 'hat-page'; pg.dataset.page = page;
-      const grid = document.createElement('div');
-      grid.className = 'hat-grid';
       const v = hintViewed();
-      hintEntries(page).forEach(e => grid.appendChild(buildHintCard(e, !!v[e.id])));
-      pg.appendChild(grid);
+      const cols = document.createElement('div');
+      cols.className = 'hat-cols';
+      const left = document.createElement('div'); left.className = 'hat-col';
+      const right = document.createElement('div'); right.className = 'hat-col';
+      const entries = hintEntries(page);
+      const card = (e) => buildHintCard(e, !!v[e.id]);
+      let castleEntry = null;
+
+      if (page === 'dark') {
+        entries.forEach((e, i) => (i < 5 ? left : right).appendChild(card(e)));
+      } else {
+        const used = new Set();
+        const pick = (n) => {
+          const e = entries.find(x => !used.has(x) && !hintIsCastle(x) && (hintNorm(x.slug) === n || hintNorm(x.start) === n));
+          if (e) used.add(e);
+          return e;
+        };
+        HINT_MAIN_LEFT.forEach(n => { const e = pick(n); if (e) left.appendChild(card(e)); });
+        HINT_MAIN_RIGHT.forEach(n => { const e = pick(n); if (e) right.appendChild(card(e)); });
+        castleEntry = entries.find(hintIsCastle) || null;
+        // Anything not covered above is never dropped: it goes under the shorter column.
+        entries.filter(x => !used.has(x) && x !== castleEntry).forEach(e =>
+          (left.children.length <= right.children.length ? left : right).appendChild(card(e)));
+      }
+      cols.appendChild(left); cols.appendChild(right);
+      pg.appendChild(cols);
+      if (castleEntry) {
+        const row = document.createElement('div');
+        row.className = 'hat-castle-row';
+        row.appendChild(card(castleEntry));
+        pg.appendChild(row);
+      }
       return pg;
     }
 
-    // Recolours every dot from the current Kingdom unlock state. Cheap; no rebuild.
+    // Is this Hint Art reachable? Its starting Kingdom is unlocked.
+    function hintAccessible(e) { return hintKingdomUnlocked(e.start); }
+
+    // Chips next to each end Kingdom's name: which Hint Arts lead to it.
+    function refreshKingdomHintChips() {
+      const holders = document.querySelectorAll('.kc-hintchips');
+      const on = !!(fullState && fullState.settings && fullState.settings.hint_art_tracker);
+      let entries = [];
+      if (on) {
+        try {
+          entries = hintEntries('main');
+          if (hintDarkEnabled()) entries = entries.concat(hintEntries('dark'));
+        } catch (err) { entries = []; }
+      }
+      holders.forEach(h => {
+        h.innerHTML = '';
+        const key = hintKingdomKey(h.dataset.kingdom);
+        const mine = key ? entries.filter(e => e.dest === key) : [];
+        if (!mine.length) return;
+        let any = false;
+        mine.forEach(e => {
+          const ok = hintAccessible(e); if (ok) any = true;
+          const label = e.num ? ('Dark Side Hint Art #' + e.num)
+            : (hintIsCastle(e) ? "Peach's Castle Art" : hintKingdomLabel(e.start) + ' Kingdom Art');
+          const chip = document.createElement('span');
+          chip.className = 'kc-hintchip' + (ok ? '' : ' kc-hintchip-off');
+          const si = APC.findItem('kingdoms', e.start);
+          if (si) { const im = document.createElement('img'); im.src = si.src; im.alt = ''; im.draggable = false; chip.appendChild(im); }
+          const t = document.createElement('span');
+          t.textContent = 'Found with ' + label + (ok ? ' accessible' : '');
+          chip.appendChild(t);
+          chip.title = ok ? ('Found with ' + label + ': accessible') : (hintKingdomLabel(e.start) + ' is locked: this Hint Art is not accessible yet');
+          h.appendChild(chip);
+        });
+        if (!any) {
+          const n = document.createElement('span');
+          n.className = 'kc-hintnone'; n.textContent = 'Nothing yet...';
+          h.appendChild(n);
+        }
+      });
+    }
+
+    // Recolours every dot from the current state. Cheap; no rebuild.
     function refreshHintArtIndicators() {
+      refreshKingdomHintChips();
       const root = document.getElementById('hint-art-tracker');
       if (!root) return;
       root.querySelectorAll('.hat-card').forEach(card => {
-        const start = card.dataset.start, dest = card.dataset.dest;
-        const viewOk = hintKingdomUnlocked(start), rewOk = hintKingdomUnlocked(dest);
-        const set = (sel, ok, tip) => {
-          const row = card.querySelector('[data-ind="' + sel + '"]');
-          row.querySelector('.hat-dot').classList.toggle('ok', ok);
-          row.title = tip;
-        };
-        set('view', viewOk, hintKingdomLabel(start) + (viewOk ? ' unlocked: Hint Art can be viewed' : ' is locked: Hint Art not viewable yet'));
-        set('reward', rewOk, hintKingdomLabel(dest) + (rewOk ? ' unlocked: Power Moon reachable' : ' is locked: Power Moon not reachable yet'));
+        const row = card.querySelector('[data-ind="view"]');
+        const dot = row.querySelector('.hat-dot');
+        const txt = row.querySelector('.hat-ind-text');
+        if (card.dataset.castle) {
+          // Peach's Castle: manual only. Red until the eye is clicked, then dark green "Viewed".
+          const viewed = card.querySelector('.hat-eye').classList.contains('on');
+          dot.classList.remove('ok'); dot.classList.toggle('viewed', viewed);
+          txt.textContent = viewed ? 'Viewed' : 'Viewable';
+          row.title = viewed ? "Peach's Castle Hint Art viewed" : "Not viewed yet: click the eye to mark it viewed";
+          return;
+        }
+        const start = card.dataset.start;
+        const viewOk = hintKingdomUnlocked(start);
+        dot.classList.toggle('ok', viewOk);
+        row.title = hintKingdomLabel(start) + (viewOk ? ' unlocked: Hint Art can be viewed' : ' is locked: Hint Art not viewable yet');
       });
     }
 
@@ -9607,7 +9735,12 @@
       if (!animate) slider.style.transition = 'none';
       slider.style.transform = 'translateX(' + (page === 'dark' ? '-100%' : '0') + ')';
       if (!animate) { void slider.offsetWidth; slider.style.transition = ''; }
-      root.querySelectorAll('.hat-tab').forEach(t => t.classList.toggle('active', t.dataset.page === page));
+      const sw = root.querySelector('.hat-switch');
+      if (sw) {
+        sw.classList.toggle('is-dark', page === 'dark');
+        sw.setAttribute('aria-checked', page === 'dark' ? 'true' : 'false');
+        sw.querySelectorAll('.hat-sw-opt').forEach(o => o.classList.toggle('active', o.dataset.page === page));
+      }
       root.querySelector('.hat-title').textContent = page === 'dark' ? 'Dark Side Hint Arts' : 'Hint Arts';
     }
 
@@ -9616,7 +9749,7 @@
     function renderHintArtTracker() {
       const old = document.getElementById('hint-art-tracker');
       if (old) old.remove();
-      if (!fullState || !fullState.settings || !fullState.settings.hint_art_tracker) return;
+      if (!fullState || !fullState.settings || !fullState.settings.hint_art_tracker) { refreshKingdomHintChips(); return; }
 
       const root = document.createElement('div');
       root.id = 'hint-art-tracker';
@@ -9625,8 +9758,9 @@
       const hdr = document.createElement('div');
       hdr.className = 'hat-header';
       hdr.innerHTML = '<span class="hat-title">Hint Arts</span>' +
-        '<div class="hat-tabs"><button type="button" class="hat-tab" data-page="main">Main (11)</button>' +
-        '<button type="button" class="hat-tab" data-page="dark">Dark Side (10)</button></div>' +
+        '<button type="button" class="hat-switch" role="switch" aria-checked="false" title="Switch between Main and Dark Side Hint Arts">' +
+        '<span class="hat-sw-thumb"></span>' +
+        '<span class="hat-sw-opt" data-page="main">Main</span><span class="hat-sw-opt" data-page="dark">Dark Side</span></button>' +
         '<button type="button" class="hat-collapse" title="Collapse / expand"></button>';
       root.appendChild(hdr);
 
@@ -9641,13 +9775,21 @@
       root.appendChild(body);
       document.body.appendChild(root);
 
-      // Dark Side tabs only exist while the Dark Side setting is on.
-      hdr.querySelector('.hat-tabs').hidden = !dark;
+      // The page switch only exists while the Dark Side setting is on.
+      const sw = hdr.querySelector('.hat-switch');
+      sw.hidden = !dark;
+      sw.addEventListener('click', (ev) => {
+        const opt = ev.target.closest('.hat-sw-opt');
+        hintSetPage(opt ? opt.dataset.page : (hintUI.page === 'dark' ? 'main' : 'dark'), true);
+      });
+      sw.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowLeft') { ev.preventDefault(); hintSetPage('main', true); }
+        else if (ev.key === 'ArrowRight') { ev.preventDefault(); hintSetPage('dark', true); }
+      });
       const collapseBtn = hdr.querySelector('.hat-collapse');
       const syncCollapse = () => { collapseBtn.textContent = hintUI.collapsed ? '▸' : '▾'; root.classList.toggle('hat-collapsed', !!hintUI.collapsed); };
       syncCollapse();
       collapseBtn.addEventListener('click', () => { hintUI.collapsed = !hintUI.collapsed; hintSaveUI(); syncCollapse(); positionHintArtTracker(); });
-      hdr.querySelectorAll('.hat-tab').forEach(t => t.addEventListener('click', () => hintSetPage(t.dataset.page, true)));
 
       refreshHintArtIndicators();
       hintSetPage(dark ? hintUI.page : 'main', false);
@@ -9681,34 +9823,38 @@
 
       const wrap = document.querySelector('.lz-scroll-wrap');
       let top = wrap ? Math.max(0, wrap.getBoundingClientRect().top) + 2 : 80;
-      let right = EDGE, width, maxH;
-      const IDEAL_COLS = 3, CARD_MIN = 118, PAD = 14;
+      let right = EDGE, width;
+      const CARD_MIN = 112, CARD_MAX = 190, PAD = 14, COLGAP = 6, ROWS = 6, HEAD = 40, CARD_EXTRA = 46;
 
-      let pr = null;
+      let pr = null, availW = Infinity, stacked = false;
       if (pcol) {
         pr = pcol.getBoundingClientRect();
         top = pr.top;
-        const avail = pr.left - GAP - EDGE;      // room to the left of the Painting Tracker
-        if (avail >= CARD_MIN * 2 + PAD + 8) {
-          width = Math.min(avail, IDEAL_COLS * 150 + PAD);
+        availW = pr.left - GAP - EDGE;          // room to the left of the Painting Tracker
+        if (availW >= CARD_MIN * 2 + PAD + COLGAP) {
           right = vw - pr.left + GAP;
         } else {
-          // Stacked beneath the Painting Tracker, same width, 2 columns.
-          width = Math.min(pr.width, vw - 2 * EDGE);
+          // Stacked beneath the Painting Tracker, same width.
+          stacked = true;
+          availW = Math.min(pr.width, vw - 2 * EDGE);
           right = EDGE;
           top = pr.bottom + 8;
         }
       } else {
-        width = Math.min(IDEAL_COLS * 150 + PAD, vw - 2 * EDGE);
+        availW = vw - 2 * EDGE;
       }
-      const cols = Math.max(2, Math.min(IDEAL_COLS, Math.floor((width - PAD) / CARD_MIN)));
-      root.style.setProperty('--hat-cols', cols);
-      maxH = Math.max(120, vh - top - 8);
+      const maxH = Math.max(120, vh - top - notesBottomInset() - 8);
+      // Card width: as large as the vertical space allows (6 rows on the Main page), within the horizontal room.
+      const perRow = (maxH - HEAD - PAD - (ROWS - 1) * COLGAP) / ROWS;
+      let cw = Math.max(CARD_MIN, Math.min(CARD_MAX, (perRow - CARD_EXTRA) * 16 / 9));
+      cw = Math.min(cw, (availW - PAD - COLGAP) / 2);
+      width = Math.floor(cw * 2 + PAD + COLGAP);
       Object.assign(root.style, {
         top: top + 'px', right: right + 'px', left: 'auto', width: width + 'px', maxHeight: maxH + 'px',
       });
     }
     window.addEventListener('resize', positionHintArtTracker);
+    (function () { const b = document.getElementById('notes-bottom-bar'); if (b && window.ResizeObserver) new ResizeObserver(() => { positionPaintingsColumn(); }).observe(b); })();
 
     // ── Init ────────────────────────────────────────────────────────
     document.getElementById('notes-page-clear').addEventListener('click', clearAllNotes);
