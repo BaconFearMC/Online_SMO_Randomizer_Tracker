@@ -693,7 +693,23 @@
 
   console.log('SMO tracker apc-data.js v12');
 
+  // ── Hint Arts ───────────────────────────────────────────────────────────
+  // Main Hint Arts: key = kingdom the Hint Art is FOUND in (image is
+  // assets/hintarts/<Kingdom>.png), value = kingdom holding its Power Moon.
+  const KINGDOM_ART_ICON_SWAP = {
+    "cap": "moon", "sand": "bowsers", "wooded": "sand", "lake": "cascade",
+    "metro": "lake", "seaside": "metro", "snow": "lost", "luncheon": "seaside",
+    "bowsers": "sand", "moon": "wooded", "mushroom": "cap"
+  };
+  // Dark Side Hint Arts: key = number (assets/hintarts/<n>.png), value = the
+  // kingdom its Power Moon is in. All of them are found in Dark Side.
+  const DARKSIDE_ART_ICON_MAP = {
+    "1": "cascade", "2": "metro", "3": "mushroom", "4": "cloud", "5": "snow",
+    "6": "seaside", "7": "lost", "8": "luncheon", "9": "lake", "10": "ruined"
+  };
+
   global.APC = {
+    KINGDOM_ART_ICON_SWAP, DARKSIDE_ART_ICON_MAP,
     CAPTURES, ABILITIES, REFIGHTS, KINGDOMS, SHOPS,
     SHOP_ABILITY_EXTRAS,
     SHOP_ABILITY_MOVED_CAPTURE_KEYS,
