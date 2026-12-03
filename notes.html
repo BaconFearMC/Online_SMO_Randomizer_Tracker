@@ -2441,6 +2441,57 @@
   <style>/* Stream Mirror: the old bottom-left chip / injected tabs must never show */
   #tm-chip,#tm-pill,#tm-header-toggle,#tm-tab,#tm-panel{display:none!important}
   </style>
+  <style>
+    /* ── Hint Art Tracker: fixed panel to the LEFT of the Painting Tracker ── */
+    #hint-art-tracker {
+      position: fixed; z-index: 49; box-sizing: border-box;
+      background: var(--bg, #1a1a22);
+      border: 1px solid var(--border, #444);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.45);
+      overflow: hidden; display: flex; flex-direction: column;
+      color: var(--text, #e8e8ee);
+    }
+    #hint-art-tracker[hidden] { display: none !important; }
+    .hat-header { display: flex; align-items: center; gap: 6px; padding: 5px 8px; flex: 0 0 auto;
+      border-bottom: 1px solid var(--border, #444); }
+    #hint-art-tracker.hat-collapsed .hat-header { border-bottom: 0; }
+    .hat-title { font-weight: 700; font-size: 1.1em; margin-right: auto; white-space: nowrap; }
+    .hat-tabs { display: flex; gap: 4px; }
+    .hat-tab { background: var(--panel, #222); color: inherit; font: inherit; font-size: .85em;
+      border: 1px solid var(--border, #444); border-radius: 12px; padding: 1px 9px; cursor: pointer; white-space: nowrap; }
+    .hat-tab:hover { border-color: var(--accent, #8ab4ff); }
+    .hat-tab.active { background: var(--accent, #8ab4ff); border-color: var(--accent, #8ab4ff); color: #111; font-weight: 700; }
+    .hat-tabs[hidden] { display: none; }
+    .hat-collapse { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 4px; opacity: .8; }
+    .hat-collapse:hover { opacity: 1; }
+    .hat-body { overflow: hidden; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    #hint-art-tracker.hat-collapsed .hat-body { display: none; }
+    .hat-slider { display: flex; width: 100%; flex: 1 1 auto; min-height: 0; transition: transform .28s ease; }
+    .hat-page { flex: 0 0 100%; width: 100%; box-sizing: border-box; padding: 6px; overflow-y: auto; }
+    .hat-grid { display: grid; grid-template-columns: repeat(var(--hat-cols, 3), minmax(0, 1fr)); gap: 6px; }
+    .hat-card { display: flex; flex-direction: column; gap: 3px; min-width: 0;
+      background: var(--panel, #222); border: 1px solid var(--border, #444); border-radius: 6px; padding: 3px; }
+    .hat-img-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #0006; }
+    .hat-img-wrap > img.hat-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hat-kicon { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; object-fit: contain;
+      filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); pointer-events: none; }
+    .hat-eye { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; padding: 2px; box-sizing: border-box;
+      border: 0; border-radius: 50%; cursor: pointer; background: rgba(0,0,0,.6); color: #cfd3dc;
+      display: flex; align-items: center; justify-content: center; }
+    .hat-eye svg { width: 100%; height: 100%; display: block; }
+    .hat-eye:hover { background: rgba(0,0,0,.85); }
+    .hat-eye.on { color: #ffe66b; filter: drop-shadow(0 0 3px #ffd84a); }
+    .hat-eye .hat-eye-open { display: none; }
+    .hat-eye.on .hat-eye-open { display: block; }
+    .hat-eye.on .hat-eye-closed { display: none; }
+    .hat-num { position: absolute; bottom: 2px; left: 3px; font-size: .75em; font-weight: 700; padding: 0 4px;
+      background: rgba(0,0,0,.65); border-radius: 8px; pointer-events: none; }
+    .hat-inds { display: flex; flex-direction: column; gap: 2px; font-size: .78em; line-height: 1.15; }
+    .hat-ind { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hat-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #e0453a; box-shadow: 0 0 0 1px #0008; }
+    .hat-dot.ok { background: #3ddc6a; }
+  </style>
 </head>
 <body class="notes-page">
   <div class="notes-page-header">
@@ -2470,7 +2521,7 @@
   </div>
 
   <script src="sync.js"></script>
-  <script src="apc-data.js?v=10"></script>
+  <script src="apc-data.js?v=11"></script>
   <script>
     'use strict';
 
@@ -3074,6 +3125,8 @@
       useless_capture_keys: null,  // null = use APC.USELESS_CAPTURE_DEFAULT_KEYS; else the user's saved list (Notes Settings > Edit List)
       hidden_timer_challenges: ['AbilityCappyFlowers'], // Timer Challenges switched off via the cog sub-bullets; Cappy Flowers hidden by default
       hidden_extra_abilities: [],  // keys of Extra Abilities the user hid via the cog in the Add a Requirement popup; hidden from that popup AND the Items For Sale picker's Extra Abilities column
+      hint_art_tracker:  true,     // Hint Art Tracker panel (left of the Painting Tracker); set from the Settings modal (index.html)
+      hint_art_darkside: false,    // Adds the Dark Side Hint Arts page to the Hint Art Tracker; set from the Settings modal (index.html)
       zone_names:    {},           // custom loading-zone name overrides
     };
 
@@ -3950,7 +4003,7 @@
     // Settings toggled only from the Settings modal in index.html (never
     // from this page) - notes.html must treat these as read-only inputs and
     // never write a value for them other than whatever's actually on disk.
-    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs'];
+    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside'];
 
     function saveFullState() {
       try {
@@ -4202,6 +4255,7 @@
         }
       });
       saveFullState();
+      if (typeof refreshHintArtIndicators === 'function') refreshHintArtIndicators();
     }
     function unlockKingdom(key) { setKingdomLocked(key, false); }
 
@@ -4778,6 +4832,7 @@
       applyNotesLayout();
       autosizeNotes(container);
       positionPaintingsColumn();
+      renderHintArtTracker();
     }
 
     // Paintings column is pinned to the top-right of the notes area and
@@ -4793,6 +4848,7 @@
       if (!content) return;
       content.classList.toggle('has-paintings-fixed', cols.length > 0);
       cols.forEach(positionOnePaintingsColumn);
+      if (typeof positionHintArtTracker === 'function') positionHintArtTracker();
     }
     function positionOnePaintingsColumn(col) {
       const wrap = document.querySelector('.lz-scroll-wrap');
@@ -9334,7 +9390,7 @@
     const NOTES_LAYOUT_KEYS = [
       'notes_layout', 'notes_columns', 'notes_compact',
       'show_painting_notes', 'extra_paintings', 'painting_irl_info', 'show_kingdom_moon', 'zone_names',
-      'show_kingdomsubicons', 'show_area_needs',
+      'show_kingdomsubicons', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside',
     ];
 
     window.addEventListener('storage', (e) => {
@@ -9345,11 +9401,22 @@
       if (!fresh || !fresh.settings) return;
 
       const prev = fullState.settings || {};
-      const layoutChanged = NOTES_LAYOUT_KEYS.some(
+      let layoutChanged = NOTES_LAYOUT_KEYS.some(
         k => JSON.stringify(prev[k]) !== JSON.stringify(fresh.settings[k])
       );
 
+      // Kingdom unlocks changed in another Notes window: adopt them so the
+      // Hint Art Tracker (and Kingdom headers) follow progression.
+      if (fresh.kingdom_locked && typeof fresh.kingdom_locked === 'object' &&
+          JSON.stringify(fresh.kingdom_locked) !== JSON.stringify(fullState.kingdom_locked || {})) {
+        fullState.kingdom_locked = Object.assign({}, fresh.kingdom_locked);
+        layoutChanged = true;
+      }
+
       fullState.settings = fresh.settings;
+      // The Hint Art Tracker never touches note textareas, so it can update
+      // right away even mid-typing.
+      renderHintArtTracker();
 
       // Font/bold changes are just a CSS variable + class toggle - always
       // safe to apply immediately, even mid-typing, since it never touches
@@ -9377,6 +9444,271 @@
       buildLoadingZonesContent();
       applyNotesLayout();
     });
+
+    // ─────────────────────────────────────────────────────────────────
+    // Hint Art Tracker. Sits to the LEFT of the Painting Tracker. Two pages
+    // (Main 11 / Dark Side 10, the latter only while hint_art_darkside is on).
+    // Mappings live in apc-data.js (APC.KINGDOM_ART_ICON_SWAP / DARKSIDE_ART_ICON_MAP).
+    // Progression uses the real Kingdom unlock state (fullState.kingdom_locked,
+    // the same data behind the crossed-out Kingdom headers), never collapse state.
+    // The "viewed" eyes are manual, kept in their own localStorage key so no
+    // other page re-saving tracker_state can wipe them.
+    // ─────────────────────────────────────────────────────────────────
+    const HINT_VIEWED_KEY = 'tracker_hintart_viewed';
+    const HINT_UI_KEY = 'tracker_hintart_ui';
+    const HINT_DARK_KEY = 'Darkside';
+    const hintUI = { page: 'main', collapsed: false };
+    try { Object.assign(hintUI, JSON.parse(localStorage.getItem(HINT_UI_KEY) || '{}')); } catch (e) { }
+
+    function hintKingdomKey(slug) {
+      const want = String(slug).toLowerCase().replace(/[^a-z]/g, '');
+      const hit = APC.KINGDOMS.find(k => k.key.toLowerCase().replace(/[^a-z]/g, '') === want);
+      return hit ? hit.key : null;
+    }
+    function hintEntries(page) {
+      if (page === 'dark') {
+        return Object.keys(APC.DARKSIDE_ART_ICON_MAP).map(n => ({
+          id: 'dark:' + n, num: n, start: HINT_DARK_KEY,
+          dest: hintKingdomKey(APC.DARKSIDE_ART_ICON_MAP[n]),
+          imgs: ['assets/hintarts/' + n + '.png'],
+        }));
+      }
+      return Object.keys(APC.KINGDOM_ART_ICON_SWAP).map(slug => {
+        const start = hintKingdomKey(slug);
+        const k = APC.KINGDOMS.find(x => x.key === start);
+        const base = k ? k.name : slug;
+        const cap = slug.charAt(0).toUpperCase() + slug.slice(1);
+        const names = [cap, base, base.replace(/'/g, ''), slug, k ? k.src.replace(/^assets\//, '').replace(/\.png$/, '') : ''];
+        if (slug === 'bowsers') names.push('Bowser', "Bowser's");
+        const imgs = [];
+        names.filter(Boolean).forEach(nm => { const p = 'assets/hintarts/' + nm + '.png'; if (!imgs.includes(p)) imgs.push(p); });
+        return { id: 'main:' + slug, start, dest: hintKingdomKey(APC.KINGDOM_ART_ICON_SWAP[slug]), imgs };
+      });
+    }
+    function hintViewed() {
+      try { return JSON.parse(localStorage.getItem(HINT_VIEWED_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function hintSetViewed(id, on) {
+      const v = hintViewed();
+      if (on) v[id] = true; else delete v[id];
+      try { localStorage.setItem(HINT_VIEWED_KEY, JSON.stringify(v)); } catch (e) { }
+    }
+    function hintSaveUI() { try { localStorage.setItem(HINT_UI_KEY, JSON.stringify(hintUI)); } catch (e) { } }
+    // "Unlocked" = not crossed out, exactly like the Kingdom header logic.
+    function hintKingdomUnlocked(key) {
+      return !!key && !(fullState.kingdom_locked && fullState.kingdom_locked[key]);
+    }
+    function hintDarkEnabled() { return !!fullState.settings.hint_art_darkside; }
+    function hintKingdomLabel(key) { const it = APC.findItem('kingdoms', key); return it ? it.name : key; }
+
+    const HINT_EYE_SVG =
+      '<svg class="hat-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>' +
+      '<svg class="hat-eye-open" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none"/><circle cx="12" cy="12" r="3.4"/></svg>';
+
+    function hintImgWithFallback(img, list) {
+      let idx = 0;
+      img.addEventListener('error', () => { idx++; if (idx < list.length) img.src = list[idx]; });
+      img.src = list[0];
+    }
+
+    function buildHintCard(e, viewed) {
+      const card = document.createElement('div');
+      card.className = 'hat-card';
+      card.dataset.hintId = e.id;
+      card.dataset.start = e.start;
+      card.dataset.dest = e.dest || '';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'hat-img-wrap';
+      const img = document.createElement('img');
+      img.className = 'hat-img'; img.draggable = false; img.alt = 'Hint Art';
+      hintImgWithFallback(img, e.imgs);
+      wrap.appendChild(img);
+
+      // Top-left: STARTING kingdom's icon (Dark Side icon for Dark Side arts).
+      const startItem = APC.findItem('kingdoms', e.start);
+      const ki = document.createElement('img');
+      ki.className = 'hat-kicon'; ki.alt = ''; ki.draggable = false;
+      if (startItem) ki.src = startItem.src;
+      ki.title = 'Found in ' + hintKingdomLabel(e.start);
+      wrap.appendChild(ki);
+
+      if (e.num) {
+        const num = document.createElement('span');
+        num.className = 'hat-num'; num.textContent = '#' + e.num;
+        wrap.appendChild(num);
+      }
+
+      // Top-right: manual "viewed" eye (crossed-out by default).
+      const eye = document.createElement('button');
+      eye.type = 'button';
+      eye.className = 'hat-eye' + (viewed ? ' on' : '');
+      eye.innerHTML = HINT_EYE_SVG;
+      eye.title = viewed ? 'Viewed (click to unmark)' : 'Not viewed yet (click to mark viewed)';
+      eye.setAttribute('aria-pressed', viewed ? 'true' : 'false');
+      eye.addEventListener('click', (ev) => {
+        ev.stopPropagation(); ev.preventDefault();
+        const on = !eye.classList.contains('on');
+        eye.classList.toggle('on', on);
+        eye.title = on ? 'Viewed (click to unmark)' : 'Not viewed yet (click to mark viewed)';
+        eye.setAttribute('aria-pressed', on ? 'true' : 'false');
+        hintSetViewed(e.id, on);
+      });
+      ['mousedown', 'mouseup', 'dblclick', 'contextmenu', 'auxclick'].forEach(t =>
+        eye.addEventListener(t, ev => ev.stopPropagation()));
+      wrap.appendChild(eye);
+      card.appendChild(wrap);
+
+      const inds = document.createElement('div');
+      inds.className = 'hat-inds';
+      inds.innerHTML =
+        '<div class="hat-ind" data-ind="view"><span class="hat-dot"></span><span>Viewable</span></div>' +
+        '<div class="hat-ind" data-ind="reward"><span class="hat-dot"></span><span>Reward</span></div>';
+      card.appendChild(inds);
+      return card;
+    }
+
+    function buildHintPage(page) {
+      const pg = document.createElement('div');
+      pg.className = 'hat-page'; pg.dataset.page = page;
+      const grid = document.createElement('div');
+      grid.className = 'hat-grid';
+      const v = hintViewed();
+      hintEntries(page).forEach(e => grid.appendChild(buildHintCard(e, !!v[e.id])));
+      pg.appendChild(grid);
+      return pg;
+    }
+
+    // Recolours every dot from the current Kingdom unlock state. Cheap; no rebuild.
+    function refreshHintArtIndicators() {
+      const root = document.getElementById('hint-art-tracker');
+      if (!root) return;
+      root.querySelectorAll('.hat-card').forEach(card => {
+        const start = card.dataset.start, dest = card.dataset.dest;
+        const viewOk = hintKingdomUnlocked(start), rewOk = hintKingdomUnlocked(dest);
+        const set = (sel, ok, tip) => {
+          const row = card.querySelector('[data-ind="' + sel + '"]');
+          row.querySelector('.hat-dot').classList.toggle('ok', ok);
+          row.title = tip;
+        };
+        set('view', viewOk, hintKingdomLabel(start) + (viewOk ? ' unlocked: Hint Art can be viewed' : ' is locked: Hint Art not viewable yet'));
+        set('reward', rewOk, hintKingdomLabel(dest) + (rewOk ? ' unlocked: Power Moon reachable' : ' is locked: Power Moon not reachable yet'));
+      });
+    }
+
+    function hintSetPage(page, animate) {
+      if (page === 'dark' && !hintDarkEnabled()) page = 'main';
+      hintUI.page = page; hintSaveUI();
+      const root = document.getElementById('hint-art-tracker');
+      if (!root) return;
+      const slider = root.querySelector('.hat-slider');
+      if (!animate) slider.style.transition = 'none';
+      slider.style.transform = 'translateX(' + (page === 'dark' ? '-100%' : '0') + ')';
+      if (!animate) { void slider.offsetWidth; slider.style.transition = ''; }
+      root.querySelectorAll('.hat-tab').forEach(t => t.classList.toggle('active', t.dataset.page === page));
+      root.querySelector('.hat-title').textContent = page === 'dark' ? 'Dark Side Hint Arts' : 'Hint Arts';
+    }
+
+    // (Re)builds the whole tracker from settings. Called from every notes
+    // rebuild and straight from the settings 'storage' event.
+    function renderHintArtTracker() {
+      const old = document.getElementById('hint-art-tracker');
+      if (old) old.remove();
+      if (!fullState || !fullState.settings || !fullState.settings.hint_art_tracker) return;
+
+      const root = document.createElement('div');
+      root.id = 'hint-art-tracker';
+      root.classList.toggle('hat-collapsed', !!hintUI.collapsed);
+
+      const hdr = document.createElement('div');
+      hdr.className = 'hat-header';
+      hdr.innerHTML = '<span class="hat-title">Hint Arts</span>' +
+        '<div class="hat-tabs"><button type="button" class="hat-tab" data-page="main">Main (11)</button>' +
+        '<button type="button" class="hat-tab" data-page="dark">Dark Side (10)</button></div>' +
+        '<button type="button" class="hat-collapse" title="Collapse / expand"></button>';
+      root.appendChild(hdr);
+
+      const body = document.createElement('div');
+      body.className = 'hat-body';
+      const slider = document.createElement('div');
+      slider.className = 'hat-slider';
+      slider.appendChild(buildHintPage('main'));
+      const dark = hintDarkEnabled();
+      if (dark) slider.appendChild(buildHintPage('dark'));
+      body.appendChild(slider);
+      root.appendChild(body);
+      document.body.appendChild(root);
+
+      // Dark Side tabs only exist while the Dark Side setting is on.
+      hdr.querySelector('.hat-tabs').hidden = !dark;
+      const collapseBtn = hdr.querySelector('.hat-collapse');
+      const syncCollapse = () => { collapseBtn.textContent = hintUI.collapsed ? '▸' : '▾'; root.classList.toggle('hat-collapsed', !!hintUI.collapsed); };
+      syncCollapse();
+      collapseBtn.addEventListener('click', () => { hintUI.collapsed = !hintUI.collapsed; hintSaveUI(); syncCollapse(); positionHintArtTracker(); });
+      hdr.querySelectorAll('.hat-tab').forEach(t => t.addEventListener('click', () => hintSetPage(t.dataset.page, true)));
+
+      refreshHintArtIndicators();
+      hintSetPage(dark ? hintUI.page : 'main', false);
+      positionHintArtTracker();
+    }
+
+    // Dynamic placement: directly left of the Painting Tracker (whatever its
+    // real width is: 620 / 780 / abridged), same top. Not enough room beside it
+    // -> stack under it instead, then fall back to a narrow scrollable panel.
+    let hintRO = null, hintROTarget = null;
+    function positionHintArtTracker() {
+      const root = document.getElementById('hint-art-tracker');
+      if (!root) return;
+      if (plusMenuOverlay()) { root.hidden = true; return; } // + picker owns the right side while open
+      root.hidden = false;
+
+      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const GAP = 12, EDGE = 16;
+      const pcol = Array.from(document.querySelectorAll('body > .kingdom-col.paintings-fixed'))
+        .find(c => !c.classList.contains('paint-abridged') && !c.classList.contains('paint-ghost'))
+        || document.querySelector('body > .kingdom-col.paintings-fixed');
+
+      if (hintROTarget !== pcol) {
+        if (hintRO) hintRO.disconnect();
+        hintROTarget = pcol || null;
+        if (pcol && window.ResizeObserver) {
+          hintRO = hintRO || new ResizeObserver(() => positionHintArtTracker());
+          hintRO.observe(pcol);
+        }
+      }
+
+      const wrap = document.querySelector('.lz-scroll-wrap');
+      let top = wrap ? Math.max(0, wrap.getBoundingClientRect().top) + 2 : 80;
+      let right = EDGE, width, maxH;
+      const IDEAL_COLS = 3, CARD_MIN = 118, PAD = 14;
+
+      let pr = null;
+      if (pcol) {
+        pr = pcol.getBoundingClientRect();
+        top = pr.top;
+        const avail = pr.left - GAP - EDGE;      // room to the left of the Painting Tracker
+        if (avail >= CARD_MIN * 2 + PAD + 8) {
+          width = Math.min(avail, IDEAL_COLS * 150 + PAD);
+          right = vw - pr.left + GAP;
+        } else {
+          // Stacked beneath the Painting Tracker, same width, 2 columns.
+          width = Math.min(pr.width, vw - 2 * EDGE);
+          right = EDGE;
+          top = pr.bottom + 8;
+        }
+      } else {
+        width = Math.min(IDEAL_COLS * 150 + PAD, vw - 2 * EDGE);
+      }
+      const cols = Math.max(2, Math.min(IDEAL_COLS, Math.floor((width - PAD) / CARD_MIN)));
+      root.style.setProperty('--hat-cols', cols);
+      maxH = Math.max(120, vh - top - 8);
+      Object.assign(root.style, {
+        top: top + 'px', right: right + 'px', left: 'auto', width: width + 'px', maxHeight: maxH + 'px',
+      });
+    }
+    window.addEventListener('resize', positionHintArtTracker);
 
     // ── Init ────────────────────────────────────────────────────────
     document.getElementById('notes-page-clear').addEventListener('click', clearAllNotes);
