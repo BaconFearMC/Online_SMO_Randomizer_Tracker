@@ -472,10 +472,24 @@
       --bottom-bar-left-inset: 0px; /* raise if a footer credit overlaps the left edge */
       display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; flex-shrink: 0;
       padding: 6px 18px 6px calc(18px + var(--bottom-bar-left-inset));
-      border-top: 1px solid var(--border); background: var(--bg); position: relative; z-index: 60;
+      border-bottom: 1px solid var(--border); background: var(--bg); position: relative; z-index: 60;
     }
+    /* When docked into an existing title bar (see dockNotesBar) */
+    .notes-bottom-bar.docked { border: 0; background: none; padding: 0 8px; flex: 1 1 auto; z-index: auto; }
+    /* Credit strip wasted space: hidden */
+    .lz-credit-hidden { display: none !important; }
+    /* Drag handles on the left edge of the Paintings / Hint Art panels */
+    .panel-resize-handle {
+      position: fixed; z-index: 70; width: 10px; cursor: ew-resize; touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .panel-resize-handle::after { content: ''; width: 3px; height: 40px; max-height: 60%; border-radius: 3px; background: rgba(255,255,255,.25); transition: background .15s; }
+    .panel-resize-handle:hover::after, .panel-resize-handle.dragging::after { background: rgba(120,140,255,.9); }
+    .panel-resize-handle[hidden] { display: none; }
+    body.panel-resizing { user-select: none; cursor: ew-resize; }
+    body.panel-resizing iframe { pointer-events: none; }
     .notes-bottom-bar .notes-page-header { display: contents; }
-    .notes-bottom-bar .notes-page-header h2 { order: 0; font-size: 1rem; margin: 0; }
+    .notes-bottom-bar .notes-page-header h2 { display: none; }
     .notes-bottom-bar .lz-toolbar { order: 1; border: 0 !important; background: none !important; padding: 0 !important; margin: 0 !important; }
     .notes-bottom-bar .modal-header-actions { order: 2; margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
@@ -2523,12 +2537,8 @@
   </style>
 </head>
 <body class="notes-page">
-  <div class="lz-scroll-wrap">
-    <div id="lz-content"></div>
-  </div>
   <div class="notes-bottom-bar" id="notes-bottom-bar">
   <div class="notes-page-header">
-    <h2>Loading Zone Notes</h2>
     <div class="modal-header-actions">
       <button class="ctrl-btn" id="notes-page-collapse-all" style="font-size: .78em; padding: 3px 8px;">⊟ Collapse</button>
       <button class="modal-icon-btn-red" id="notes-page-clear">Clear</button>
@@ -2549,6 +2559,9 @@
       <button class="ctrl-btn gear-btn" id="notes-page-settings">⚙</button>
     </div>
   </div>
+  </div>
+  <div class="lz-scroll-wrap">
+    <div id="lz-content"></div>
   </div>
 
   <script src="sync.js"></script>
@@ -4874,7 +4887,63 @@
       // The main "+" menu only (not Shop-sale / kingdom-only / subarea / one-way popups).
       return document.querySelector('body > .req-picker-overlay:not(.req-picker-overlay--kingdom-only):not(.req-picker-overlay--sale):not(.req-picker-overlay--subarea):not(.req-picker-overlay--oneway)');
     }
-    function notesBottomInset() { const b = document.getElementById('notes-bottom-bar'); return b ? b.offsetHeight : 0; }
+    function notesBottomInset() { return 0; } // controls bar now lives at the top
+    // ── User-draggable panel widths (per device, saved in localStorage) ──
+    const PANEL_W_KEY = 'tracker_panel_widths';
+    const panelW = (function () { try { return Object.assign({ paint: 0, hat: 0 }, JSON.parse(localStorage.getItem(PANEL_W_KEY) || '{}')); } catch (e) { return { paint: 0, hat: 0 }; } })();
+    function savePanelW() { try { localStorage.setItem(PANEL_W_KEY, JSON.stringify(panelW)); } catch (e) {} }
+    const panelHandles = {};
+    function getPanelHandle(kind) {
+      if (panelHandles[kind] && panelHandles[kind].isConnected) return panelHandles[kind];
+      const h = document.createElement('div');
+      h.className = 'panel-resize-handle';
+      h.title = 'Drag left/right to resize (double-click to reset)';
+      h.hidden = true;
+      document.body.appendChild(h);
+      let startX = 0, startW = 0;
+      h.addEventListener('pointerdown', (e) => {
+        const el = kind === 'paint' ? mainPaintingsCol() : document.getElementById('hint-art-tracker');
+        if (!el) return;
+        startX = e.clientX; startW = el.getBoundingClientRect().width;
+        h.setPointerCapture(e.pointerId); h.classList.add('dragging'); document.body.classList.add('panel-resizing');
+        e.preventDefault();
+      });
+      h.addEventListener('pointermove', (e) => {
+        if (!h.classList.contains('dragging')) return;
+        const vw = document.documentElement.clientWidth;
+        let w = startW + (startX - e.clientX); // dragging left = wider (panels are right-anchored)
+        const max = kind === 'paint' ? vw - 32 : Math.max(240, vw - 32);
+        panelW[kind] = Math.round(Math.max(kind === 'paint' ? 300 : 240, Math.min(max, w)));
+        positionPaintingsColumn();
+      });
+      const end = (e) => {
+        if (!h.classList.contains('dragging')) return;
+        h.classList.remove('dragging'); document.body.classList.remove('panel-resizing');
+        try { h.releasePointerCapture(e.pointerId); } catch (_) {}
+        savePanelW();
+      };
+      h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+      h.addEventListener('dblclick', () => { panelW[kind] = 0; savePanelW(); positionPaintingsColumn(); });
+      panelHandles[kind] = h; return h;
+    }
+    function mainPaintingsCol() {
+      return Array.from(document.querySelectorAll('body > .kingdom-col.paintings-fixed'))
+        .find(c => !c.classList.contains('paint-abridged') && !c.classList.contains('paint-ghost')) || null;
+    }
+    function placeHandle(kind, el, show) {
+      const h = getPanelHandle(kind);
+      if (!el || !show) { h.hidden = true; return; }
+      const r = el.getBoundingClientRect();
+      h.hidden = false;
+      Object.assign(h.style, { left: (r.left - 5) + 'px', top: r.top + 'px', height: r.height + 'px' });
+    }
+    function updatePanelHandles() {
+      const open = !!plusMenuOverlay();
+      const pc = mainPaintingsCol();
+      placeHandle('paint', pc, !open && !!pc);
+      const hat = document.getElementById('hint-art-tracker');
+      placeHandle('hat', hat, !open && !!hat && !hat.hidden && !hat.classList.contains('hat-stacked'));
+    }
     function positionPaintingsColumn() {
       const content = document.getElementById('lz-content');
       const cols = Array.from(document.querySelectorAll('body > .kingdom-col.paintings-fixed'));
@@ -4882,6 +4951,7 @@
       content.classList.toggle('has-paintings-fixed', cols.length > 0);
       cols.forEach(positionOnePaintingsColumn);
       if (typeof positionHintArtTracker === 'function') positionHintArtTracker();
+      updatePanelHandles();
     }
     function positionOnePaintingsColumn(col) {
       const wrap = document.querySelector('.lz-scroll-wrap');
@@ -4905,8 +4975,9 @@
       const wide4 = col.classList.contains('paint-cols4');
       const findOpen = col.classList.contains('paint-find-open');
       const abr = col.classList.contains('paint-abridged');
-      const panelW = abr ? 250 : (wide4 ? 780 : 620);
-      imp('width', 'min(' + panelW + 'px, calc(100vw - 32px))');
+      const defW = abr ? 250 : (wide4 ? 780 : 620);
+      const pw = (!abr && panelW.paint) ? panelW.paint : defW;
+      imp('width', 'min(' + pw + 'px, calc(100vw - 32px))');
       imp('max-width', 'calc(100vw - 32px)');
       imp('height', 'auto');
       imp('margin', '0');
@@ -9849,12 +9920,49 @@
       let cw = Math.max(CARD_MIN, Math.min(CARD_MAX, (perRow - CARD_EXTRA) * 16 / 9));
       cw = Math.min(cw, (availW - PAD - COLGAP) / 2);
       width = Math.floor(cw * 2 + PAD + COLGAP);
+      if (!stacked && panelW.hat) width = Math.floor(Math.max(CARD_MIN * 2 + PAD + COLGAP, Math.min(panelW.hat, availW)));
+      root.classList.toggle('hat-stacked', stacked);
       Object.assign(root.style, {
         top: top + 'px', right: right + 'px', left: 'auto', width: width + 'px', maxHeight: maxH + 'px',
       });
+      if (typeof updatePanelHandles === 'function') updatePanelHandles();
     }
     window.addEventListener('resize', positionHintArtTracker);
+    window.addEventListener('resize', updatePanelHandles);
     (function () { const b = document.getElementById('notes-bottom-bar'); if (b && window.ResizeObserver) new ResizeObserver(() => { positionPaintingsColumn(); }).observe(b); })();
+
+    // ── Hide the "Originally made by..." credit strip; dock controls into a title bar if one exists ──
+    (function () {
+      function sweep() {
+        document.querySelectorAll('body *').forEach(el => {
+          if (el.children.length > 3 || el.classList.contains('lz-credit-hidden')) return;
+          const t = (el.textContent || '').trim();
+          if (t.startsWith('Originally made by') && t.length < 400) el.classList.add('lz-credit-hidden');
+        });
+      }
+      function dockNotesBar() {
+        const bar = document.getElementById('notes-bottom-bar');
+        if (!bar || bar.classList.contains('docked')) return;
+        const cands = Array.from(document.querySelectorAll('body *')).filter(el =>
+          !bar.contains(el) && el.children.length === 0 && (el.textContent || '').trim() === 'Loading Zone Notes' &&
+          el.tagName !== 'TITLE' && el.tagName !== 'OPTION');
+        for (const t of cands) {
+          const row = t.parentElement;
+          if (!row || row === document.body) continue;
+          if (!row.querySelector('button, [role="button"], .close, [class*="close"]')) continue;
+          bar.classList.add('docked');
+          t.insertAdjacentElement('afterend', bar);
+          row.style.display = row.style.display || 'flex';
+          row.style.alignItems = 'center';
+          positionPaintingsColumn();
+          return;
+        }
+      }
+      function run() { sweep(); dockNotesBar(); }
+      window.addEventListener('load', () => { run(); setTimeout(run, 500); setTimeout(run, 1500); });
+      new MutationObserver(() => { clearTimeout(run._t); run._t = setTimeout(run, 150); })
+        .observe(document.body, { childList: true, subtree: true });
+    })();
 
     // ── Init ────────────────────────────────────────────────────────
     document.getElementById('notes-page-clear').addEventListener('click', clearAllNotes);
