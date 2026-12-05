@@ -2540,11 +2540,31 @@
     .hat-map-wrap img { display: block; width: 100%; height: auto; margin: 0 auto; border-radius: 6px; cursor: zoom-in;
       box-shadow: 0 2px 10px rgba(0,0,0,.4); transition: box-shadow .2s ease, transform .2s ease; }
     .hat-map-wrap img:hover { box-shadow: 0 4px 16px rgba(0,0,0,.55); transform: scale(1.02); }
-    #hat-map-expanded { position: fixed; z-index: 60; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
-      padding: 8px; background: var(--bg, #1a1a22); border: 1px solid var(--border, #444); border-radius: 10px;
-      box-shadow: 0 6px 20px rgba(0,0,0,.55); cursor: zoom-out; }
-    #hat-map-expanded img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 6px; display: block; }
-    #hat-map-expanded[hidden] { display: none; }
+    /* Blur laid over the Paintings menu: strongest in the middle, fading out toward the top and bottom */
+    #hat-map-blur { position: fixed; z-index: 59; box-sizing: border-box; border-radius: 10px; cursor: zoom-out;
+      -webkit-backdrop-filter: blur(var(--hat-map-blur, 4px)); backdrop-filter: blur(var(--hat-map-blur, 4px));
+      background: rgba(0,0,0,.12); opacity: 0; transition: opacity .4s ease;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 70%, transparent 100%); }
+    #hat-map-blur.on { opacity: 1; }
+    /* The map itself: flies from its thumbnail to the middle of the Paintings menu (position + size) and back */
+    #hat-map-expanded { position: fixed; z-index: 60; box-sizing: border-box; cursor: zoom-out;
+      transition: left .5s cubic-bezier(.22,1,.36,1), top .5s cubic-bezier(.22,1,.36,1),
+                  width .5s cubic-bezier(.22,1,.36,1), height .5s cubic-bezier(.22,1,.36,1); }
+    #hat-map-expanded.no-anim { transition: none; }
+    #hat-map-expanded img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 8px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.65); }
+    #hat-map-expanded.shake img { animation: hat-map-shake .38s ease-in-out infinite; }
+    @keyframes hat-map-shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(1.2px, -1px) rotate(.35deg); }
+      50% { transform: translate(-1px, 1.2px) rotate(-.3deg); }
+      75% { transform: translate(1px, 1px) rotate(.25deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #hat-map-expanded { transition: none; }
+      #hat-map-expanded.shake img { animation: none; }
+    }
   </style>
 </head>
 <body class="notes-page">
@@ -9740,7 +9760,7 @@
         mapImg.src = 'assets/darksidemap.png';
         mapImg.alt = 'Dark Side Map';
         mapImg.title = 'Click to expand over the Paintings menu';
-        mapImg.addEventListener('click', (e) => { e.stopPropagation(); openHintMap(mapImg.src, mapImg.alt); });
+        mapImg.addEventListener('click', (e) => { e.stopPropagation(); openHintMap(mapImg.src, mapImg.alt, mapImg); });
         mapWrap.appendChild(mapImg);
         pg.appendChild(mapWrap);
       }
@@ -9753,35 +9773,94 @@
       return pg;
     }
 
-    // Expanded Dark Side map: not fullscreen, it sits exactly over the Paintings menu.
-    function positionHintMap() {
-      const ov = document.getElementById('hat-map-expanded');
-      if (!ov) return;
+    // Expanded Dark Side map: flies out of its thumbnail onto the Paintings menu (sitting on top of it,
+    // with a fading blur behind), shakes a little while it's there, and flies back when closed.
+    let hintMapThumb = null, hintMapClosing = false, hintMapTimer = 0;
+    function hintMapPaintRect() {
       const pc = (typeof mainPaintingsCol === 'function') ? mainPaintingsCol() : null;
       const hat = document.getElementById('hint-art-tracker');
-      const r = pc ? pc.getBoundingClientRect() : (hat ? hat.getBoundingClientRect() : null);
-      if (!r) { closeHintMap(); return; }
-      Object.assign(ov.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      const el = pc || hat;
+      return el ? el.getBoundingClientRect() : null;
     }
-    function openHintMap(src, alt) {
-      let ov = document.getElementById('hat-map-expanded');
-      if (!ov) {
-        ov = document.createElement('div');
-        ov.id = 'hat-map-expanded';
-        ov.appendChild(document.createElement('img'));
-        ov.addEventListener('click', closeHintMap);
-        document.body.appendChild(ov);
-      }
-      const img = ov.querySelector('img');
-      img.src = src; img.alt = alt || '';
-      ov.hidden = false;
-      positionHintMap();
+    function hintMapTargetRect(img) {
+      const pr = hintMapPaintRect();
+      if (!pr) return null;
+      let aspect = img && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 0;
+      if (!aspect && hintMapThumb) { const t = hintMapThumb.getBoundingClientRect(); aspect = t.width / (t.height || 1); }
+      aspect = aspect || 1.5;
+      const maxW = pr.width * 0.9, maxH = pr.height * 0.8;
+      const w = Math.min(maxW, maxH * aspect), h = w / aspect;
+      return { left: pr.left + (pr.width - w) / 2, top: pr.top + (pr.height - h) / 2, width: w, height: h };
     }
-    function closeHintMap() {
+    function hintMapSetRect(el, r) {
+      Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    }
+    function positionHintMap() {
       const ov = document.getElementById('hat-map-expanded');
-      if (ov) ov.remove();
+      const bl = document.getElementById('hat-map-blur');
+      if (!ov || hintMapClosing) return;
+      const pr = hintMapPaintRect();
+      if (!pr) { closeHintMap(false); return; }
+      if (bl) hintMapSetRect(bl, pr);
+      ov.classList.add('no-anim');
+      hintMapSetRect(ov, hintMapTargetRect(ov.querySelector('img')));
+      void ov.offsetWidth; ov.classList.remove('no-anim');
     }
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHintMap(); });
+    function openHintMap(src, alt, thumb) {
+      closeHintMap(false);
+      hintMapThumb = thumb || null;
+      const pr = hintMapPaintRect();
+      if (!pr) return;
+      const bl = document.createElement('div');
+      bl.id = 'hat-map-blur';
+      bl.addEventListener('click', () => closeHintMap(true));
+      hintMapSetRect(bl, pr);
+      const ov = document.createElement('div');
+      ov.id = 'hat-map-expanded';
+      const img = document.createElement('img');
+      img.src = src; img.alt = alt || '';
+      ov.appendChild(img);
+      ov.addEventListener('click', () => closeHintMap(true));
+      document.body.appendChild(bl);
+      document.body.appendChild(ov);
+      // Start exactly on top of the thumbnail, then fly to the Paintings menu.
+      const from = hintMapThumb ? hintMapThumb.getBoundingClientRect() : null;
+      ov.classList.add('no-anim');
+      hintMapSetRect(ov, from && from.width ? from : hintMapTargetRect(img));
+      if (hintMapThumb) hintMapThumb.style.visibility = 'hidden';
+      void ov.offsetWidth;
+      ov.classList.remove('no-anim');
+      requestAnimationFrame(() => {
+        bl.classList.add('on');
+        hintMapSetRect(ov, hintMapTargetRect(img));
+        clearTimeout(hintMapTimer);
+        hintMapTimer = setTimeout(() => ov.classList.add('shake'), 420);
+      });
+      // Re-fit once the real image size is known (aspect ratio).
+      if (!img.complete) img.addEventListener('load', () => { if (!hintMapClosing) positionHintMap(); }, { once: true });
+    }
+    function closeHintMap(animated) {
+      const ov = document.getElementById('hat-map-expanded');
+      const bl = document.getElementById('hat-map-blur');
+      if (!ov && !bl) return;
+      const done = () => {
+        clearTimeout(hintMapTimer);
+        if (ov) ov.remove(); if (bl) bl.remove();
+        if (hintMapThumb) hintMapThumb.style.visibility = '';
+        hintMapThumb = null; hintMapClosing = false;
+      };
+      if (!animated || !ov) { done(); return; }
+      if (hintMapClosing) return;
+      hintMapClosing = true;
+      clearTimeout(hintMapTimer);
+      ov.classList.remove('shake');
+      if (bl) bl.classList.remove('on');
+      const t = hintMapThumb && hintMapThumb.isConnected ? hintMapThumb.getBoundingClientRect() : null;
+      if (t && t.width) hintMapSetRect(ov, t);
+      else ov.style.opacity = '0';
+      setTimeout(done, 520);
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHintMap(true); });
     window.addEventListener('resize', positionHintMap);
 
     // Is this Hint Art reachable? Its starting Kingdom is unlocked.
@@ -9873,7 +9952,7 @@
     function renderHintArtTracker() {
       const old = document.getElementById('hint-art-tracker');
       if (old) old.remove();
-      closeHintMap();
+      closeHintMap(false);
       if (!fullState || !fullState.settings || !fullState.settings.hint_art_tracker) { refreshKingdomHintChips(); return; }
 
       const root = document.createElement('div');
@@ -9928,7 +10007,7 @@
     function positionHintArtTracker() {
       const root = document.getElementById('hint-art-tracker');
       if (!root) return;
-      if (plusMenuOverlay()) { root.hidden = true; closeHintMap(); return; } // + picker owns the right side while open
+      if (plusMenuOverlay()) { root.hidden = true; closeHintMap(false); return; } // + picker owns the right side while open
       root.hidden = false;
 
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
