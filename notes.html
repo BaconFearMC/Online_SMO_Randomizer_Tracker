@@ -2534,6 +2534,17 @@
     .hat-ind { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hat-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: #e0453a; box-shadow: 0 0 0 1px #0008; }
     .hat-dot.ok { background: #3ddc6a; }
+
+    /* Dark Side map under the Dark Side Hint Arts + its in-place expanded view */
+    .hat-map-wrap { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border, #444); text-align: center; }
+    .hat-map-wrap img { display: block; width: 100%; height: auto; margin: 0 auto; border-radius: 6px; cursor: zoom-in;
+      box-shadow: 0 2px 10px rgba(0,0,0,.4); transition: box-shadow .2s ease, transform .2s ease; }
+    .hat-map-wrap img:hover { box-shadow: 0 4px 16px rgba(0,0,0,.55); transform: scale(1.02); }
+    #hat-map-expanded { position: fixed; z-index: 60; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+      padding: 8px; background: var(--bg, #1a1a22); border: 1px solid var(--border, #444); border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.55); cursor: zoom-out; }
+    #hat-map-expanded img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 6px; display: block; }
+    #hat-map-expanded[hidden] { display: none; }
   </style>
 </head>
 <body class="notes-page">
@@ -9722,6 +9733,17 @@
       }
       cols.appendChild(left); cols.appendChild(right);
       pg.appendChild(cols);
+      if (page === 'dark') {
+        const mapWrap = document.createElement('div');
+        mapWrap.className = 'hat-map-wrap';
+        const mapImg = document.createElement('img');
+        mapImg.src = 'assets/darksidemap.png';
+        mapImg.alt = 'Dark Side Map';
+        mapImg.title = 'Click to expand over the Paintings menu';
+        mapImg.addEventListener('click', (e) => { e.stopPropagation(); openHintMap(mapImg.src, mapImg.alt); });
+        mapWrap.appendChild(mapImg);
+        pg.appendChild(mapWrap);
+      }
       if (castleEntry) {
         const row = document.createElement('div');
         row.className = 'hat-castle-row';
@@ -9730,6 +9752,37 @@
       }
       return pg;
     }
+
+    // Expanded Dark Side map: not fullscreen, it sits exactly over the Paintings menu.
+    function positionHintMap() {
+      const ov = document.getElementById('hat-map-expanded');
+      if (!ov) return;
+      const pc = (typeof mainPaintingsCol === 'function') ? mainPaintingsCol() : null;
+      const hat = document.getElementById('hint-art-tracker');
+      const r = pc ? pc.getBoundingClientRect() : (hat ? hat.getBoundingClientRect() : null);
+      if (!r) { closeHintMap(); return; }
+      Object.assign(ov.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    }
+    function openHintMap(src, alt) {
+      let ov = document.getElementById('hat-map-expanded');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'hat-map-expanded';
+        ov.appendChild(document.createElement('img'));
+        ov.addEventListener('click', closeHintMap);
+        document.body.appendChild(ov);
+      }
+      const img = ov.querySelector('img');
+      img.src = src; img.alt = alt || '';
+      ov.hidden = false;
+      positionHintMap();
+    }
+    function closeHintMap() {
+      const ov = document.getElementById('hat-map-expanded');
+      if (ov) ov.remove();
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHintMap(); });
+    window.addEventListener('resize', positionHintMap);
 
     // Is this Hint Art reachable? Its starting Kingdom is unlocked.
     function hintAccessible(e) { return hintKingdomUnlocked(e.start); }
@@ -9820,6 +9873,7 @@
     function renderHintArtTracker() {
       const old = document.getElementById('hint-art-tracker');
       if (old) old.remove();
+      closeHintMap();
       if (!fullState || !fullState.settings || !fullState.settings.hint_art_tracker) { refreshKingdomHintChips(); return; }
 
       const root = document.createElement('div');
@@ -9874,7 +9928,7 @@
     function positionHintArtTracker() {
       const root = document.getElementById('hint-art-tracker');
       if (!root) return;
-      if (plusMenuOverlay()) { root.hidden = true; return; } // + picker owns the right side while open
+      if (plusMenuOverlay()) { root.hidden = true; closeHintMap(); return; } // + picker owns the right side while open
       root.hidden = false;
 
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
@@ -9926,6 +9980,7 @@
         top: top + 'px', right: right + 'px', left: 'auto', width: width + 'px', maxHeight: maxH + 'px',
       });
       if (typeof updatePanelHandles === 'function') updatePanelHandles();
+      positionHintMap();
     }
     window.addEventListener('resize', positionHintArtTracker);
     window.addEventListener('resize', updatePanelHandles);
