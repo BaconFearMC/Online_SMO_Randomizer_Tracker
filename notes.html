@@ -2565,6 +2565,70 @@
       #hat-map-expanded { transition: none; }
       #hat-map-expanded.shake img { animation: none; }
     }
+
+    /* Hint Art: "Available but not accessible" chip (yellow) + animations */
+    .kc-hintchip { transition: background .3s, border-color .3s, opacity .3s, filter .3s; }
+    .kc-hintchip-avail { background: rgba(255,200,40,.16); border-color: rgba(255,200,40,.65); }
+    .kc-chip-pop-ok    { animation: kc-chip-pop-ok .8s cubic-bezier(.2,1.5,.4,1); }
+    .kc-chip-pop-avail { animation: kc-chip-pop-avail .8s cubic-bezier(.2,1.5,.4,1); }
+    .kc-chip-pop-off   { animation: kc-chip-pop-off .5s ease-out; }
+    @keyframes kc-chip-pop-ok {
+      0%   { transform: scale(.8); box-shadow: 0 0 0 0 rgba(61,220,106,.9); }
+      40%  { transform: scale(1.18); box-shadow: 0 0 14px 5px rgba(61,220,106,.75); }
+      70%  { transform: scale(.97); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(61,220,106,0); }
+    }
+    @keyframes kc-chip-pop-avail {
+      0%   { transform: scale(.8); box-shadow: 0 0 0 0 rgba(255,200,40,.9); }
+      40%  { transform: scale(1.15); box-shadow: 0 0 14px 5px rgba(255,200,40,.75); }
+      70%  { transform: scale(.97); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,200,40,0); }
+    }
+    @keyframes kc-chip-pop-off { 0% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+    /* Eye: pops open with a flash + shockwave ring and lights up its card */
+    .hat-eye { transition: background .15s, color .25s, filter .25s; }
+    .hat-eye::before, .hat-eye::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; }
+    .hat-eye.anim-on { animation: hat-eye-pop .6s cubic-bezier(.2,1.6,.4,1); }
+    .hat-eye.anim-on::before { background: radial-gradient(circle, rgba(255,236,130,.95), rgba(255,236,130,0) 70%); animation: hat-eye-flash .55s ease-out; }
+    .hat-eye.anim-on::after  { border: 2px solid #ffe66b; animation: hat-eye-ring .7s ease-out; }
+    .hat-eye.anim-on .hat-eye-open { animation: hat-eye-open .5s ease-out; }
+    .hat-eye.anim-off { animation: hat-eye-off .35s ease-out; }
+    .hat-eye.anim-off .hat-eye-closed { animation: hat-eye-close .35s ease-out; }
+    @keyframes hat-eye-pop   { 0% { transform: scale(.6) rotate(-25deg); } 45% { transform: scale(1.55) rotate(10deg); } 70% { transform: scale(.92) rotate(-3deg); } 100% { transform: scale(1) rotate(0); } }
+    @keyframes hat-eye-flash { 0% { opacity: 1; transform: scale(.8); } 100% { opacity: 0; transform: scale(2.2); } }
+    @keyframes hat-eye-ring  { 0% { opacity: .95; transform: scale(1); } 100% { opacity: 0; transform: scale(2.8); } }
+    @keyframes hat-eye-open  { 0% { transform: scaleY(.05); } 60% { transform: scaleY(1.3); } 100% { transform: scaleY(1); } }
+    @keyframes hat-eye-off   { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+    @keyframes hat-eye-close { 0% { transform: scaleY(1.4); opacity: .4; } 100% { transform: scaleY(1); opacity: 1; } }
+    .hat-card.anim-glow { animation: hat-card-glow .9s ease-out; }
+    @keyframes hat-card-glow {
+      0%   { box-shadow: 0 0 0 0 rgba(255,214,70,.9); border-color: #ffd84a; }
+      100% { box-shadow: 0 0 14px 6px rgba(255,214,70,0); }
+    }
+
+    /* "Viewable" dot: bursts green (pop + glow + ring) when it turns on, quick shake when it turns off */
+    .hat-dot { position: relative; transition: background .4s; }
+    .hat-dot::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; pointer-events: none; opacity: 0; }
+    .hat-ind.anim { overflow: visible; }
+    .hat-dot.anim-ok { animation: hat-dot-pop .8s cubic-bezier(.2,1.7,.4,1); }
+    .hat-dot.anim-ok::after { border: 2px solid #3ddc6a; animation: hat-dot-ring .85s ease-out; }
+    .hat-dot.anim-bad { animation: hat-dot-shake .45s ease-out; }
+    .hat-ind.anim-ok .hat-ind-text { animation: hat-text-shine .9s ease-out; }
+    @keyframes hat-dot-pop {
+      0%   { transform: scale(.3); box-shadow: 0 0 0 1px #0008; }
+      40%  { transform: scale(2); box-shadow: 0 0 10px 4px rgba(61,220,106,.85); }
+      70%  { transform: scale(.85); }
+      100% { transform: scale(1); box-shadow: 0 0 0 1px #0008; }
+    }
+    @keyframes hat-dot-ring  { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(3.6); } }
+    @keyframes hat-dot-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-2px); } 40% { transform: translateX(2px); } 60% { transform: translateX(-1.5px); } 80% { transform: translateX(1px); } }
+    @keyframes hat-text-shine { 0% { color: #8dffac; text-shadow: 0 0 8px rgba(61,220,106,.95); } 100% { text-shadow: 0 0 0 rgba(61,220,106,0); } }
+    @media (prefers-reduced-motion: reduce) {
+      .kc-chip-pop-ok, .kc-chip-pop-avail, .kc-chip-pop-off, .hat-eye.anim-on, .hat-eye.anim-off,
+      .hat-eye.anim-on::before, .hat-eye.anim-on::after, .hat-eye.anim-on .hat-eye-open, .hat-eye.anim-off .hat-eye-closed,
+      .hat-card.anim-glow, .hat-dot.anim-ok, .hat-dot.anim-ok::after, .hat-dot.anim-bad, .hat-ind.anim-ok .hat-ind-text { animation: none !important; }
+    }
   </style>
 </head>
 <body class="notes-page">
@@ -9646,6 +9710,15 @@
       '<svg class="hat-eye-open" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none"/><circle cx="12" cy="12" r="3.4"/></svg>';
 
+    // Plays a one-shot CSS animation class on el (restartable), then removes it.
+    function hintPlayAnim(el, cls, ms) {
+      if (!el) return;
+      clearTimeout(el['_t_' + cls]);
+      el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+      el['_t_' + cls] = setTimeout(() => el.classList.remove(cls), ms || 900);
+    }
+    const hintChipPrev = {};   // last chip state per header chip, so only real changes animate
+
     function hintImgWithFallback(img, list) {
       let idx = 0;
       img.addEventListener('error', () => { idx++; if (idx < list.length) img.src = list[idx]; });
@@ -9696,6 +9769,8 @@
         eye.classList.toggle('on', on);
         eye.title = on ? 'Viewed (click to unmark)' : 'Not viewed yet (click to mark viewed)';
         eye.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) { hintPlayAnim(eye, 'anim-on', 800); hintPlayAnim(card, 'anim-glow', 1000); }
+        else hintPlayAnim(eye, 'anim-off', 450);
         hintSetViewed(e.id, on);
         refreshHintArtIndicators();
       });
@@ -9877,24 +9952,33 @@
           if (hintDarkEnabled()) entries = entries.concat(hintEntries('dark'));
         } catch (err) { entries = []; }
       }
-      holders.forEach(h => {
+      const vmap = hintViewed();
+      holders.forEach((h, hi) => {
         h.innerHTML = '';
         const key = hintKingdomKey(h.dataset.kingdom);
         const mine = key ? entries.filter(e => e.dest === key) : [];
         if (!mine.length) return;
         let any = false;
         mine.forEach(e => {
-          const ok = hintAccessible(e); if (ok) any = true;
+          // off = start Kingdom locked; avail = unlocked but its eye isn't clicked yet; ok = unlocked AND eye clicked.
+          const unlocked = hintAccessible(e);
+          const state = !unlocked ? 'off' : (vmap[e.id] ? 'ok' : 'avail');
+          if (state !== 'off') any = true;   // "Nothing yet..." only shows when every chip is locked
           const label = e.num ? ('Dark Side Hint Art #' + e.num)
             : (hintIsCastle(e) ? "Peach's Castle Art" : hintKingdomLabel(e.start) + ' Kingdom Art');
           const chip = document.createElement('span');
-          chip.className = 'kc-hintchip' + (ok ? '' : ' kc-hintchip-off');
+          chip.className = 'kc-hintchip' + (state === 'off' ? ' kc-hintchip-off' : (state === 'avail' ? ' kc-hintchip-avail' : ''));
+          const pk = hi + '|' + h.dataset.kingdom + '|' + e.id;
+          if (hintChipPrev[pk] && hintChipPrev[pk] !== state) chip.classList.add('kc-chip-pop-' + state);
+          hintChipPrev[pk] = state;
           const si = APC.findItem('kingdoms', e.start);
           if (si) { const im = document.createElement('img'); im.src = si.src; im.alt = ''; im.draggable = false; chip.appendChild(im); }
           const t = document.createElement('span');
-          t.textContent = 'Found with ' + label + (ok ? ' accessible' : '');
+          t.textContent = 'Found with ' + label + (state === 'ok' ? ' accessible' : (state === 'avail' ? ': Available but not accessible' : ''));
           chip.appendChild(t);
-          chip.title = ok ? ('Found with ' + label + ': accessible') : (hintKingdomLabel(e.start) + ' is locked: this Hint Art is not accessible yet');
+          chip.title = state === 'ok' ? ('Found with ' + label + ': accessible')
+            : (state === 'avail' ? (label + ' is available (' + hintKingdomLabel(e.start) + ' is unlocked) but not accessible until you click its eye in the Hint Arts panel')
+              : (hintKingdomLabel(e.start) + ' is locked: this Hint Art is not accessible yet'));
           h.appendChild(chip);
         });
         if (!any) {
@@ -9903,6 +9987,18 @@
           h.appendChild(n);
         }
       });
+    }
+
+    // Animates a dot only when its state really changes (never on first render / rebuild).
+    function hintAnimDot(dot, row, st) {
+      const prev = dot.dataset.st;
+      dot.dataset.st = st;
+      if (prev === undefined || prev === st) return;
+      row.classList.add('anim');
+      if (st === 'on') { row.classList.add('anim-ok'); hintPlayAnim(dot, 'anim-ok', 950); }
+      else { hintPlayAnim(dot, 'anim-bad', 500); }
+      clearTimeout(row._animT);
+      row._animT = setTimeout(() => row.classList.remove('anim', 'anim-ok'), 1000);
     }
 
     // Recolours every dot from the current state. Cheap; no rebuild.
@@ -9918,6 +10014,7 @@
           // Peach's Castle: manual only. Red until the eye is clicked, then dark green "Viewed".
           const viewed = card.querySelector('.hat-eye').classList.contains('on');
           dot.classList.remove('ok'); dot.classList.toggle('viewed', viewed);
+          hintAnimDot(dot, row, viewed ? 'on' : 'off');
           txt.textContent = viewed ? 'Viewed' : 'Viewable';
           row.title = viewed ? "Peach's Castle Hint Art viewed" : "Not viewed yet: click the eye to mark it viewed";
           return;
@@ -9925,6 +10022,7 @@
         const start = card.dataset.start;
         const viewOk = hintKingdomUnlocked(start);
         dot.classList.toggle('ok', viewOk);
+        hintAnimDot(dot, row, viewOk ? 'on' : 'off');
         row.title = hintKingdomLabel(start) + (viewOk ? ' unlocked: Hint Art can be viewed' : ' is locked: Hint Art not viewable yet');
       });
     }
