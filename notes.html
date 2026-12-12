@@ -3307,6 +3307,7 @@
       hint_art_tracker:  true,     // Hint Art Tracker panel (left of the Painting Tracker); set from the Settings modal (index.html)
       hint_art_darkside: false,    // Adds the Dark Side Hint Arts page to the Hint Art Tracker; set from the Settings modal (index.html)
       kingdom_access_tracker: true, // Kingdom Access panel (left of the Hint Arts panel); set from the Settings modal (index.html)
+      kingdom_access_hide_mushroom_darkside: false, // Kingdom Access: removes Mushroom + Dark Side from the 'Kingdoms (click to unlock)' grid; set from the Settings modal (index.html)
       zone_names:    {},           // custom loading-zone name overrides
     };
 
@@ -4183,7 +4184,7 @@
     // Settings toggled only from the Settings modal in index.html (never
     // from this page) - notes.html must treat these as read-only inputs and
     // never write a value for them other than whatever's actually on disk.
-    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside', 'kingdom_access_tracker'];
+    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside', 'kingdom_access_tracker', 'kingdom_access_hide_mushroom_darkside'];
 
     function saveFullState() {
       try {
@@ -4441,7 +4442,10 @@
     function unlockKingdom(key) { setKingdomLocked(key, false); }
 
     function resetNotesDataOnly() {
+      // Kingdom Access (manual unlocks) and Hint Arts (the "viewed" eyes) keep their
+      // own localStorage keys, so Clear has to wipe them explicitly.
       try { localStorage.removeItem('tracker_kingdomaccess_unlocked'); } catch (e) { }
+      try { localStorage.removeItem('tracker_hintart_viewed'); } catch (e) { }
       fullState.area_req = { global: {}, kingdom: {} };
       fullState.kingdom_locked = {};
       for (const k of Object.keys(fullState.loading_zones)) fullState.kingdom_locked[k] = true;
@@ -4470,6 +4474,10 @@
         for (const k of Object.keys(fullState.kingdom_collapsed)) fullState.kingdom_collapsed[k] = (k !== PAINTINGS_NOTES_KEY); // collapse each overall Kingdom (Paintings stays open)
       }
       saveFullState();
+      // Redraw both panels from the now-empty data (rebuilds the Hint Art cards so every
+      // eye is un-viewed, and forces Kingdom Access to repaint with everything locked).
+      try { if (typeof renderHintArtTracker === 'function') renderHintArtTracker(); } catch (e) { }
+      try { if (typeof refreshKingdomAccess === 'function') { kaSig = null; kaPrevUnlocked = null; kaPrevRoutes = null; refreshKingdomAccess(); } } catch (e) { }
     }
 
     // Full Notes-tab Clear button: this is the ONLY clear action that also
@@ -9633,7 +9641,7 @@
     const NOTES_LAYOUT_KEYS = [
       'notes_layout', 'notes_columns', 'notes_compact',
       'show_painting_notes', 'extra_paintings', 'painting_irl_info', 'show_kingdom_moon', 'zone_names',
-      'show_kingdomsubicons', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside', 'kingdom_access_tracker',
+      'show_kingdomsubicons', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside', 'kingdom_access_tracker', 'kingdom_access_hide_mushroom_darkside',
     ];
 
     window.addEventListener('storage', (e) => {
@@ -10232,7 +10240,9 @@
     // Manual unlock set (click an icon to toggle). Kept in its own key so tagging
     // routes / other pages re-saving tracker_state never changes it.
     var KA_UNLOCK_KEY = 'tracker_kingdomaccess_unlocked';
-    var KA_EXCLUDED = ['Darkerside', 'Deep Woods'];
+    var KA_EXCLUDED = ['Darkerside'];          // never part of Kingdom Access at all
+    var KA_NO_GRID = ['Deep Woods'];            // never in the unlock grid, but still a routable (always-locked) kingdom
+    var KA_OPTIONAL_HIDDEN = ['Mushroom', 'Darkside']; // removed from the grid by the separate setting
     function kaManual() {
       try { const v = JSON.parse(localStorage.getItem(KA_UNLOCK_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
     }
@@ -10242,13 +10252,24 @@
       try { localStorage.setItem(KA_UNLOCK_KEY, JSON.stringify(v)); } catch (e) { }
       kaSig = null; renderKingdomAccessTracker();
     }
+    // Every kingdom Kingdom Access knows about (routes + ordering), Deep Woods included.
     function kaKeys() {
       const all = Object.keys((fullState && fullState.loading_zones) || {}).filter(k => !KA_EXCLUDED.includes(k));
       const order = ((window.APC && APC.KINGDOMS) || []).map(k => k.key).filter(k => all.includes(k));
       all.forEach(k => { if (!order.includes(k)) order.push(k); });
       return order;
     }
-    function kaIsUnlocked(key) { return !!kaManual()[key]; }
+    function kaHideOptional() { return !!(fullState && fullState.settings && fullState.settings.kingdom_access_hide_mushroom_darkside); }
+    // The kingdoms that appear in the click-to-unlock grid.
+    function kaGridKeys() {
+      const hide = kaHideOptional();
+      return kaKeys().filter(k => !KA_NO_GRID.includes(k) && !(hide && KA_OPTIONAL_HIDDEN.includes(k)));
+    }
+    // Kingdoms not in the grid can't be unlocked, so they always stay locked destinations.
+    function kaIsUnlocked(key) {
+      if (KA_NO_GRID.includes(key) || (kaHideOptional() && KA_OPTIONAL_HIDDEN.includes(key))) return false;
+      return !!kaManual()[key];
+    }
     function kaInfo(key) {
       const it = APC.findItem('kingdoms', key);
       const tpl = (typeof LOADING_ZONES_TEMPLATE !== 'undefined' && LOADING_ZONES_TEMPLATE[key]) || {};
@@ -10305,7 +10326,7 @@
           }
         });
       };
-      kaKeys().filter(kaIsUnlocked).forEach(k => walk(k, 0, [k]));
+      kaGridKeys().filter(kaIsUnlocked).forEach(k => walk(k, 0, [k]));
       return rows;
     }
 
@@ -10325,10 +10346,10 @@
         kaSig = null; kaPrevUnlocked = null; kaPrevRoutes = null;
         return;
       }
-      const keys = kaKeys();
+      const keys = kaGridKeys();
       const unlocked = keys.filter(kaIsUnlocked);
       const routes = kaRoutes();
-      const sig = JSON.stringify([unlocked, routes]);
+      const sig = JSON.stringify([keys, unlocked, routes]);
 
       if (!root) {
         root = document.createElement('div');
