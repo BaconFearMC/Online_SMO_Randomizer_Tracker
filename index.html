@@ -500,6 +500,14 @@
           </div>
 
           <div class="settings-row settings-subrow">
+            <span>Hide Mushroom &amp; Dark Side</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-kingdom-access-hide-md">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
+          <div class="settings-row settings-subrow">
             <span>Area Needs</span>
             <label class="toggle-switch">
               <input type="checkbox" id="toggle-area-needs">
@@ -982,13 +990,14 @@
     // Tracker defaults ON, Dark Side defaults OFF when never set.
     (function () {
       const STATE_KEY = 'tracker_state';
-      const DEFS = { hint_art_tracker: true, hint_art_darkside: false, kingdom_access_tracker: true };
+      const DEFS = { hint_art_tracker: true, hint_art_darkside: false, kingdom_access_tracker: true, kingdom_access_hide_mushroom_darkside: false };
       const toggles = {
         hint_art_tracker: document.getElementById('toggle-hint-art-tracker'),
         hint_art_darkside: document.getElementById('toggle-hint-art-darkside'),
         kingdom_access_tracker: document.getElementById('toggle-kingdom-access-tracker'),
+        kingdom_access_hide_mushroom_darkside: document.getElementById('toggle-kingdom-access-hide-md'),
       };
-      if (!toggles.hint_art_tracker || !toggles.hint_art_darkside || !toggles.kingdom_access_tracker) return;
+      if (!toggles.hint_art_tracker || !toggles.hint_art_darkside || !toggles.kingdom_access_tracker || !toggles.kingdom_access_hide_mushroom_darkside) return;
       function read() {
         let s = {};
         try { s = (JSON.parse(localStorage.getItem(STATE_KEY) || '{}').settings) || {}; } catch (e) { }
@@ -1001,6 +1010,10 @@
         toggles.hint_art_tracker.checked = desired.hint_art_tracker;
         toggles.hint_art_darkside.checked = desired.hint_art_darkside;
         toggles.kingdom_access_tracker.checked = desired.kingdom_access_tracker;
+        toggles.kingdom_access_hide_mushroom_darkside.checked = desired.kingdom_access_hide_mushroom_darkside;
+        // Only meaningful while the Kingdom Access tracker itself is on.
+        toggles.kingdom_access_hide_mushroom_darkside.disabled = !desired.kingdom_access_tracker;
+        toggles.kingdom_access_hide_mushroom_darkside.closest('.settings-row').style.opacity = desired.kingdom_access_tracker ? '' : '.5';
         // Dark Side pages only make sense while the tracker itself is on.
         toggles.hint_art_darkside.disabled = !desired.hint_art_tracker;
         toggles.hint_art_darkside.closest('.settings-row').style.opacity = desired.hint_art_tracker ? '' : '.5';
@@ -1034,6 +1047,7 @@
       toggles.hint_art_tracker.addEventListener('change', () => write('hint_art_tracker', toggles.hint_art_tracker.checked));
       toggles.hint_art_darkside.addEventListener('change', () => write('hint_art_darkside', toggles.hint_art_darkside.checked));
       toggles.kingdom_access_tracker.addEventListener('change', () => write('kingdom_access_tracker', toggles.kingdom_access_tracker.checked));
+      toggles.kingdom_access_hide_mushroom_darkside.addEventListener('change', () => write('kingdom_access_hide_mushroom_darkside', toggles.kingdom_access_hide_mushroom_darkside.checked));
     })();
   </script>
   <script>
