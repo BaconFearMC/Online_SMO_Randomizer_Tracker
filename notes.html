@@ -2630,6 +2630,39 @@
       .hat-card.anim-glow, .hat-dot.anim-ok, .hat-dot.anim-ok::after, .hat-dot.anim-bad, .hat-ind.anim-ok .hat-ind-text { animation: none !important; }
     }
   </style>
+  <style>
+    /* ── Kingdom Access tab: fixed panel immediately LEFT of the Hint Arts panel ── */
+    #kingdom-access-tracker {
+      position: fixed; z-index: 49; box-sizing: border-box;
+      background: var(--bg, #1a1a22);
+      border: 1px solid var(--border, #444);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,.45);
+      overflow: hidden; display: flex; flex-direction: column;
+      color: var(--text, #e8e8ee);
+    }
+    #kingdom-access-tracker[hidden] { display: none !important; }
+    #kingdom-access-tracker.ka-collapsed .hat-header { border-bottom: 0; }
+    #kingdom-access-tracker.ka-collapsed .ka-body { display: none; }
+    .ka-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 8px; display: flex; flex-direction: column; gap: 10px; }
+    .ka-section-title { font-size: .75em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .65; margin: 0 0 5px; }
+    .ka-unlocked { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: flex-start; }
+    .ka-k { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 36px; }
+    .ka-k img { width: 30px; height: 30px; object-fit: contain; display: block; }
+    .ka-k .hat-dot { width: 9px; height: 9px; }
+    .ka-routes { display: flex; flex-direction: column; gap: 4px; }
+    .ka-route { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 6px;
+      background: var(--panel, #222); border: 1px solid var(--border, #444); border-left: 3px solid var(--ka-c, #888);
+      border-radius: 6px; font-size: .82em; line-height: 1.15; }
+    .ka-end { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; min-width: 0; }
+    .ka-end img { width: 20px; height: 20px; object-fit: contain; flex: 0 0 auto; }
+    .ka-arrow { flex: 0 0 auto; opacity: .85; font-weight: 700; }
+    .ka-method { margin-left: auto; padding-left: 4px; font-size: .85em; opacity: .75; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ka-empty { font-size: .8em; font-style: italic; opacity: .6; }
+    .ka-route.ka-new { animation: ka-route-in .5s ease-out; }
+    @keyframes ka-route-in { 0% { opacity: 0; transform: translateX(8px); } 100% { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .ka-route.ka-new { animation: none; } }
+  </style>
 </head>
 <body class="notes-page">
   <div class="notes-bottom-bar" id="notes-bottom-bar">
@@ -3266,6 +3299,7 @@
       hidden_extra_abilities: [],  // keys of Extra Abilities the user hid via the cog in the Add a Requirement popup; hidden from that popup AND the Items For Sale picker's Extra Abilities column
       hint_art_tracker:  true,     // Hint Art Tracker panel (left of the Painting Tracker); set from the Settings modal (index.html)
       hint_art_darkside: false,    // Adds the Dark Side Hint Arts page to the Hint Art Tracker; set from the Settings modal (index.html)
+      kingdom_access_tracker: true, // Kingdom Access panel (left of the Hint Arts panel); set from the Settings modal (index.html)
       zone_names:    {},           // custom loading-zone name overrides
     };
 
@@ -4142,7 +4176,7 @@
     // Settings toggled only from the Settings modal in index.html (never
     // from this page) - notes.html must treat these as read-only inputs and
     // never write a value for them other than whatever's actually on disk.
-    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside'];
+    const EXTERNALLY_OWNED_SETTINGS = ['extra_paintings', 'painting_irl_info', 'collective_shops', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside', 'kingdom_access_tracker'];
 
     function saveFullState() {
       try {
@@ -4179,6 +4213,7 @@
       } catch (e) {
         console.error('Failed to save state:', e);
       }
+      if (typeof refreshKingdomAccess === 'function') refreshKingdomAccess();
       // Push the change out over the sync room (if connected) so other
       // devices - the main tracker tab, OBS overlay, another synced
       // browser - pick up note edits live instead of only via same-browser
@@ -9590,7 +9625,7 @@
     const NOTES_LAYOUT_KEYS = [
       'notes_layout', 'notes_columns', 'notes_compact',
       'show_painting_notes', 'extra_paintings', 'painting_irl_info', 'show_kingdom_moon', 'zone_names',
-      'show_kingdomsubicons', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside',
+      'show_kingdomsubicons', 'show_area_needs', 'hint_art_tracker', 'hint_art_darkside', 'kingdom_access_tracker',
     ];
 
     window.addEventListener('storage', (e) => {
@@ -10048,6 +10083,7 @@
     // (Re)builds the whole tracker from settings. Called from every notes
     // rebuild and straight from the settings 'storage' event.
     function renderHintArtTracker() {
+      if (typeof refreshKingdomAccess === 'function') refreshKingdomAccess();
       const old = document.getElementById('hint-art-tracker');
       if (old) old.remove();
       closeHintMap(false);
@@ -10158,10 +10194,244 @@
       });
       if (typeof updatePanelHandles === 'function') updatePanelHandles();
       positionHintMap();
+      if (typeof positionKingdomAccess === 'function') positionKingdomAccess();
     }
     window.addEventListener('resize', positionHintArtTracker);
     window.addEventListener('resize', updatePanelHandles);
     (function () { const b = document.getElementById('notes-bottom-bar'); if (b && window.ResizeObserver) new ResizeObserver(() => { positionPaintingsColumn(); }).observe(b); })();
+
+
+    // ─────────────────────────────────────────────────────────────────
+    // Kingdom Access tab. A live overview, derived entirely from the data the
+    // tracker already keeps - nothing is stored or maintained separately:
+    //   * Unlocked  = fullState.kingdom_locked (same rule as the Kingdom headers
+    //                 and the Hint Art Tracker), in APC.KINGDOMS order.
+    //   * Routes    = every Kingdom requirement tagged on a loading zone (the same
+    //                 data behind "How do I reach <Kingdom>?") plus every Painting
+    //                 destination via paintingReachEdges() (incl. two-way rules).
+    // Shown: routes whose source is unlocked AND whose destination is still locked.
+    // Re-renders whenever tracker state is saved / synced / rebuilt.
+    // ─────────────────────────────────────────────────────────────────
+    var KA_UI_KEY = 'tracker_kingdomaccess_ui';
+    var kaUI = { collapsed: false };
+    try { Object.assign(kaUI, JSON.parse(localStorage.getItem(KA_UI_KEY) || '{}')); } catch (e) { }
+    var kaSig = null, kaPrevUnlocked = null, kaPrevRoutes = null;
+
+    function kaEnabled() {
+      const s = fullState && fullState.settings;
+      return !s || s.kingdom_access_tracker !== false;   // default on
+    }
+    function kaKeys() {
+      const all = Object.keys((fullState && fullState.loading_zones) || {});
+      const order = ((window.APC && APC.KINGDOMS) || []).map(k => k.key).filter(k => all.includes(k));
+      all.forEach(k => { if (!order.includes(k)) order.push(k); });
+      return order;
+    }
+    function kaIsUnlocked(key) { return !(fullState.kingdom_locked && fullState.kingdom_locked[key]); }
+    function kaInfo(key) {
+      const it = APC.findItem('kingdoms', key);
+      const tpl = (typeof LOADING_ZONES_TEMPLATE !== 'undefined' && LOADING_ZONES_TEMPLATE[key]) || {};
+      return {
+        key,
+        name: it ? it.name : key,
+        src: it ? it.src : (tpl.icon ? 'assets/' + tpl.icon : null),
+        color: (it && it.color) || tpl.color || '#888',
+      };
+    }
+    // All currently available routes: source unlocked, destination still locked.
+    function kaRoutes() {
+      const known = new Set(Object.keys(fullState.loading_zones || {}));
+      const out = [], seen = new Set();
+      const add = (from, to, method, via, unsure) => {
+        if (!known.has(from) || !known.has(to) || from === to) return;
+        if (!kaIsUnlocked(from) || kaIsUnlocked(to)) return;
+        const id = [from, to, method, via || ''].join('|');
+        if (seen.has(id)) return;
+        seen.add(id);
+        out.push({ from, to, method, via: via || '', unsure: !!unsure });
+      };
+      for (const [kingdom, data] of Object.entries(fullState.loading_zones || {})) {
+        for (const [zone, zs] of Object.entries(data.zones || {})) {
+          if (!Array.isArray(zs.requirements)) continue;
+          zs.requirements.forEach(r => {
+            if (r.kind !== 'kingdoms') return;
+            add(kingdom, r.key, zoneDisplayName(kingdom, zone),
+                r.viaZone ? zoneDisplayName(r.key, r.viaZone) : '', r.oneWay === 'unknown');
+          });
+        }
+      }
+      paintingReachEdges().forEach(e => add(e.from, e.to, 'Painting', '', false));
+      // Group by source kingdom (original order), then destination, then method.
+      const ord = kaKeys();
+      out.sort((a, b) => (ord.indexOf(a.from) - ord.indexOf(b.from)) ||
+        (ord.indexOf(a.to) - ord.indexOf(b.to)) || a.method.localeCompare(b.method));
+      return out;
+    }
+
+    function kaEnd(key) {
+      const info = kaInfo(key);
+      const s = document.createElement('span');
+      s.className = 'ka-end';
+      if (info.src) { const im = document.createElement('img'); im.src = info.src; im.alt = ''; im.draggable = false; s.appendChild(im); }
+      const t = document.createElement('span'); t.textContent = info.name; s.appendChild(t);
+      return s;
+    }
+
+    function renderKingdomAccessTracker() {
+      let root = document.getElementById('kingdom-access-tracker');
+      if (!fullState || !fullState.loading_zones || !kaEnabled() || typeof APC === 'undefined') {
+        if (root) root.remove();
+        kaSig = null; kaPrevUnlocked = null; kaPrevRoutes = null;
+        return;
+      }
+      const keys = kaKeys();
+      const unlocked = keys.filter(kaIsUnlocked);
+      const routes = kaRoutes();
+      const sig = JSON.stringify([unlocked, routes]);
+
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'kingdom-access-tracker';
+        const hdr = document.createElement('div');
+        hdr.className = 'hat-header';
+        hdr.innerHTML = '<span class="hat-title">Kingdom Access</span><button type="button" class="hat-collapse" title="Collapse / expand"></button>';
+        root.appendChild(hdr);
+        const body = document.createElement('div');
+        body.className = 'ka-body';
+        root.appendChild(body);
+        const btn = hdr.querySelector('.hat-collapse');
+        const sync = () => { btn.textContent = kaUI.collapsed ? '▸' : '▾'; root.classList.toggle('ka-collapsed', !!kaUI.collapsed); };
+        sync();
+        btn.addEventListener('click', () => {
+          kaUI.collapsed = !kaUI.collapsed;
+          try { localStorage.setItem(KA_UI_KEY, JSON.stringify(kaUI)); } catch (e) { }
+          sync(); positionKingdomAccess();
+        });
+        document.body.appendChild(root);
+        kaSig = null;
+      }
+
+      if (sig !== kaSig) {
+        const body = root.querySelector('.ka-body');
+        const scroll = body.scrollTop;
+        body.innerHTML = '';
+        const firstPaint = kaPrevUnlocked === null;
+
+        // 1) Unlocked kingdoms, original order, icon with a status circle underneath.
+        const s1 = document.createElement('div');
+        s1.innerHTML = '<div class="ka-section-title">Unlocked Kingdoms</div>';
+        const row = document.createElement('div');
+        row.className = 'ka-unlocked';
+        if (!unlocked.length) {
+          const e = document.createElement('div'); e.className = 'ka-empty'; e.textContent = 'No kingdoms unlocked yet.';
+          s1.appendChild(e);
+        } else {
+          unlocked.forEach(k => {
+            const info = kaInfo(k);
+            const cell = document.createElement('div');
+            cell.className = 'ka-k';
+            cell.title = info.name + ' Kingdom: unlocked';
+            if (info.src) { const im = document.createElement('img'); im.src = info.src; im.alt = info.name; im.draggable = false; cell.appendChild(im); }
+            else { const t = document.createElement('span'); t.textContent = info.name; cell.appendChild(t); }
+            const dot = document.createElement('span');
+            dot.className = 'hat-dot ok';
+            cell.appendChild(dot);
+            if (!firstPaint && !kaPrevUnlocked.includes(k)) hintPlayAnim(dot, 'anim-ok', 950);
+            row.appendChild(cell);
+          });
+          s1.appendChild(row);
+        }
+        body.appendChild(s1);
+
+        // 2) Routes into kingdoms that are still locked.
+        const s2 = document.createElement('div');
+        s2.innerHTML = '<div class="ka-section-title">Locked Kingdom Access</div>';
+        if (!routes.length) {
+          const e = document.createElement('div'); e.className = 'ka-empty';
+          e.textContent = unlocked.length ? 'No routes to locked kingdoms yet.' : 'Unlock a kingdom to see its routes.';
+          s2.appendChild(e);
+        } else {
+          const list = document.createElement('div');
+          list.className = 'ka-routes';
+          routes.forEach(r => {
+            const id = [r.from, r.to, r.method, r.via].join('|');
+            const el = document.createElement('div');
+            el.className = 'ka-route';
+            el.style.setProperty('--ka-c', kaInfo(r.to).color);
+            el.appendChild(kaEnd(r.from));
+            const ar = document.createElement('span'); ar.className = 'ka-arrow'; ar.textContent = '→'; el.appendChild(ar);
+            el.appendChild(kaEnd(r.to));
+            const m = document.createElement('span');
+            m.className = 'ka-method';
+            const label = r.method + (r.via ? ' (to ' + r.via + ')' : '') + (r.unsure ? ' ?' : '');
+            m.textContent = label;
+            m.title = kaInfo(r.from).name + ' → ' + kaInfo(r.to).name + ': ' + label;
+            el.appendChild(m);
+            if (kaPrevRoutes && !kaPrevRoutes.has(id)) el.classList.add('ka-new');
+            list.appendChild(el);
+          });
+          s2.appendChild(list);
+        }
+        body.appendChild(s2);
+        body.scrollTop = scroll;
+
+        kaPrevUnlocked = unlocked.slice();
+        kaPrevRoutes = new Set(routes.map(r => [r.from, r.to, r.method, r.via].join('|')));
+        kaSig = sig;
+      }
+      positionKingdomAccess();
+    }
+
+    var kaRaf = 0;
+    function refreshKingdomAccess() {
+      if (kaRaf) return;
+      kaRaf = requestAnimationFrame(() => { kaRaf = 0; try { renderKingdomAccessTracker(); } catch (err) { console.warn('Kingdom Access render failed:', err); } });
+    }
+
+    // Placement: directly LEFT of the Hint Arts panel (or of the Painting Tracker
+    // if Hint Arts is off). No room -> stack beneath whatever it would sit beside.
+    function positionKingdomAccess() {
+      const root = document.getElementById('kingdom-access-tracker');
+      if (!root) return;
+      if (plusMenuOverlay()) { root.hidden = true; return; }   // + picker owns the right side while open
+      root.hidden = false;
+      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const GAP = 12, EDGE = 16, W = 300, MINW = 220;
+      const hat = document.getElementById('hint-art-tracker');
+      const hatOn = !!(hat && !hat.hidden);
+      const pcol = mainPaintingsCol();
+      let top, right, width, stackedUnder = false;
+
+      let anchor = null;                                   // the panel we sit beside
+      if (hatOn && !hat.classList.contains('hat-stacked')) anchor = hat;
+      else if (!hatOn && pcol) anchor = pcol;
+
+      if (anchor) {
+        const r = anchor.getBoundingClientRect();
+        top = r.top;
+        const availW = r.left - GAP - EDGE;
+        if (availW >= MINW) { width = Math.min(W, availW); right = vw - r.left + GAP; }
+        else stackedUnder = true;
+        if (stackedUnder) { top = r.bottom + 8; width = Math.min(W, vw - 2 * EDGE); right = EDGE; }
+      } else {
+        // Hint Arts is stacked under the Paintings, or neither panel exists.
+        const ref = hatOn ? hat : pcol;
+        if (ref) {
+          const r = ref.getBoundingClientRect();
+          top = r.bottom + 8; right = Math.max(EDGE, vw - r.right); width = Math.min(Math.max(r.width, MINW), vw - 2 * EDGE);
+        } else {
+          const wrap = document.querySelector('.lz-scroll-wrap');
+          top = wrap ? Math.max(0, wrap.getBoundingClientRect().top) + 2 : 80;
+          right = EDGE; width = Math.min(W, vw - 2 * EDGE);
+        }
+      }
+      const maxH = Math.max(120, vh - top - notesBottomInset() - 8);
+      root.classList.toggle('ka-stacked', stackedUnder || !anchor);
+      Object.assign(root.style, { top: top + 'px', right: right + 'px', left: 'auto', width: Math.floor(width) + 'px', maxHeight: maxH + 'px' });
+    }
+    window.addEventListener('resize', positionKingdomAccess);
+    // Keep in step if another window re-saves the state (progress made elsewhere).
+    window.addEventListener('storage', (e) => { if (e.key === STATE_KEY) refreshKingdomAccess(); });
 
     // ── Hide the "Originally made by..." credit strip; dock controls into a title bar if one exists ──
     (function () {
@@ -10298,6 +10568,7 @@
       setupScroll();
       setupNotesSync();
       applyNotesCustomFont();
+      refreshKingdomAccess();
     });
   </script>
   <script src="tracker-broadcast.js"></script>
