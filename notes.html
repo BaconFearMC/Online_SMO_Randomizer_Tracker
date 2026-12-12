@@ -2654,6 +2654,9 @@
     .ka-k img { width: 34px; height: 34px; object-fit: contain; display: block; transition: opacity .25s, filter .25s; }
     .ka-k-locked img { opacity: .4; filter: grayscale(1); }
     .ka-k .hat-dot { width: 9px; height: 9px; }
+    .ka-body > div { flex: 0 0 auto; }
+    .ka-hook { flex: 0 0 auto; opacity: .6; font-weight: 700; }
+    .ka-sub { border-style: dashed; border-left-style: solid; }
     .ka-routes { display: flex; flex-direction: column; gap: 4px; }
     .ka-route { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 6px;
       background: var(--panel, #222); border: 1px solid var(--border, #444); border-left: 3px solid var(--ka-c, #888);
@@ -10256,13 +10259,12 @@
         color: (it && it.color) || tpl.color || '#888',
       };
     }
-    // All currently available routes: source unlocked, destination still locked.
-    function kaRoutes() {
+    // Every known connection (zone "leads to" tags + Painting destinations), deduped.
+    function kaEdges() {
       const known = new Set(kaKeys());
       const out = [], seen = new Set();
       const add = (from, to, method, via, unsure) => {
         if (!known.has(from) || !known.has(to) || from === to) return;
-        if (!kaIsUnlocked(from) || kaIsUnlocked(to)) return;
         const id = [from, to, method, via || ''].join('|');
         if (seen.has(id)) return;
         seen.add(id);
@@ -10279,11 +10281,32 @@
         }
       }
       paintingReachEdges().forEach(e => add(e.from, e.to, 'Painting', '', false));
-      // Group by source kingdom (original order), then destination, then method.
       const ord = kaKeys();
       out.sort((a, b) => (ord.indexOf(a.from) - ord.indexOf(b.from)) ||
         (ord.indexOf(a.to) - ord.indexOf(b.to)) || a.method.localeCompare(b.method));
       return out;
+    }
+    // Locked Kingdom Access as a tree, flattened to rows with a `depth`.
+    //  depth 0: unlocked kingdom -> locked kingdom.
+    //  depth 1+: a locked kingdom that is reached above leads on to another locked kingdom.
+    // Unlocking a kingdom removes it as a destination; its own routes then become depth 0.
+    // A kingdom's onward routes are listed once (under its first appearance); a kingdom
+    // already on the current branch is never revisited, so loops can't recurse.
+    function kaRoutes() {
+      const edges = kaEdges();
+      const rows = [], expanded = new Set();
+      const walk = (from, depth, path) => {
+        edges.forEach(e => {
+          if (e.from !== from || kaIsUnlocked(e.to) || path.includes(e.to)) return;
+          rows.push(Object.assign({ depth }, e));
+          if (!expanded.has(e.to)) {
+            expanded.add(e.to);
+            walk(e.to, depth + 1, path.concat(e.to));
+          }
+        });
+      };
+      kaKeys().filter(kaIsUnlocked).forEach(k => walk(k, 0, [k]));
+      return rows;
     }
 
     function kaEnd(key) {
@@ -10371,9 +10394,13 @@
           const list = document.createElement('div');
           list.className = 'ka-routes';
           routes.forEach(r => {
-            const id = [r.from, r.to, r.method, r.via].join('|');
+            const id = [r.depth, r.from, r.to, r.method, r.via].join('|');
             const el = document.createElement('div');
-            el.className = 'ka-route';
+            el.className = 'ka-route' + (r.depth ? ' ka-sub' : '');
+            if (r.depth) {
+              el.style.marginLeft = (r.depth * 14) + 'px';
+              const hook = document.createElement('span'); hook.className = 'ka-hook'; hook.textContent = '\u21b3'; el.appendChild(hook);
+            }
             el.style.setProperty('--ka-c', kaInfo(r.to).color);
             el.appendChild(kaEnd(r.from));
             const ar = document.createElement('span'); ar.className = 'ka-arrow'; ar.textContent = '→'; el.appendChild(ar);
@@ -10393,7 +10420,7 @@
         body.scrollTop = scroll;
 
         kaPrevUnlocked = unlocked.slice();
-        kaPrevRoutes = new Set(routes.map(r => [r.from, r.to, r.method, r.via].join('|')));
+        kaPrevRoutes = new Set(routes.map(r => [r.depth, r.from, r.to, r.method, r.via].join('|')));
         kaSig = sig;
       }
       positionKingdomAccess();
