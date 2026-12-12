@@ -2646,15 +2646,17 @@
     #kingdom-access-tracker.ka-collapsed .ka-body { display: none; }
     .ka-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 8px; display: flex; flex-direction: column; gap: 10px; }
     .ka-section-title { font-size: .75em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .65; margin: 0 0 5px; }
-    .ka-unlocked { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+    .ka-unlocked { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
     .ka-k { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; min-width: 0;
       background: none; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; cursor: pointer; }
     .ka-k:hover { background: var(--panel, #222); border-color: var(--border, #444); }
     .ka-k:focus-visible { outline: 2px solid var(--accent, #8ab4ff); outline-offset: 1px; }
-    .ka-k img { width: 34px; height: 34px; object-fit: contain; display: block; transition: opacity .25s, filter .25s; }
+    .ka-k img { width: 30px; height: 30px; object-fit: contain; display: block; transition: opacity .25s, filter .25s; }
     .ka-k-locked img { opacity: .4; filter: grayscale(1); }
     .ka-k .hat-dot { width: 9px; height: 9px; }
     .ka-body > div { flex: 0 0 auto; }
+    /* Never let the grid crowd the routes out: keep room for several rows, scroll the rest. */
+    .ka-routes-sec { min-height: 150px; }
     .ka-hook { flex: 0 0 auto; opacity: .6; font-weight: 700; }
     .ka-sub { border-style: dashed; border-left-style: solid; }
     .ka-routes { display: flex; flex-direction: column; gap: 4px; }
@@ -10311,19 +10313,19 @@
     //  depth 0: unlocked kingdom -> locked kingdom.
     //  depth 1+: a locked kingdom that is reached above leads on to another locked kingdom.
     // Unlocking a kingdom removes it as a destination; its own routes then become depth 0.
-    // A kingdom's onward routes are listed once (under its first appearance); a kingdom
-    // already on the current branch is never revisited, so loops can't recurse.
+    // Every route is listed everywhere it applies (a locked kingdom reached from two places
+    // shows its onward routes under both); a kingdom already on the current branch is never
+    // revisited, so loops can't recurse.
     function kaRoutes() {
       const edges = kaEdges();
-      const rows = [], expanded = new Set();
+      const rows = [];
+      const MAX_ROWS = 300;   // safety net only; real maps are far smaller
       const walk = (from, depth, path) => {
         edges.forEach(e => {
+          if (rows.length >= MAX_ROWS) return;
           if (e.from !== from || kaIsUnlocked(e.to) || path.includes(e.to)) return;
           rows.push(Object.assign({ depth }, e));
-          if (!expanded.has(e.to)) {
-            expanded.add(e.to);
-            walk(e.to, depth + 1, path.concat(e.to));
-          }
+          walk(e.to, depth + 1, path.concat(e.to));
         });
       };
       kaGridKeys().filter(kaIsUnlocked).forEach(k => walk(k, 0, [k]));
@@ -10406,7 +10408,8 @@
 
         // 2) Routes into kingdoms that are still locked.
         const s2 = document.createElement('div');
-        s2.innerHTML = '<div class="ka-section-title">Locked Kingdom Access</div>';
+        s2.innerHTML = '<div class="ka-section-title">Locked Kingdom Access' + (routes.length ? ' (' + routes.length + ')' : '') + '</div>';
+        s2.classList.add('ka-routes-sec');
         if (!routes.length) {
           const e = document.createElement('div'); e.className = 'ka-empty';
           e.textContent = unlocked.length ? 'No routes to locked kingdoms yet.' : 'Click a kingdom above to unlock it and see its routes.';
