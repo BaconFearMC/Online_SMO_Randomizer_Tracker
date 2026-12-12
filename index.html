@@ -491,6 +491,14 @@
             </label>
           </div>
 
+          <div class="settings-row">
+            <span>Kingdom Access Tracker</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggle-kingdom-access-tracker">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+
           <div class="settings-row settings-subrow">
             <span>Area Needs</span>
             <label class="toggle-switch">
@@ -967,19 +975,20 @@
     })();
   </script>
   <script>
-    // Hint Art Tracker + Dark Side Hint Arts (Notes). Same self-contained
+    // Hint Art Tracker + Dark Side Hint Arts + Kingdom Access Tracker (Notes). Same self-contained
     // pattern as In-World Info / Collective Shops: only touches
     // settings.hint_art_tracker / settings.hint_art_darkside in 'tracker_state'
     // and re-asserts both on every write so app.js saves can't drop them.
     // Tracker defaults ON, Dark Side defaults OFF when never set.
     (function () {
       const STATE_KEY = 'tracker_state';
-      const DEFS = { hint_art_tracker: true, hint_art_darkside: false };
+      const DEFS = { hint_art_tracker: true, hint_art_darkside: false, kingdom_access_tracker: true };
       const toggles = {
         hint_art_tracker: document.getElementById('toggle-hint-art-tracker'),
         hint_art_darkside: document.getElementById('toggle-hint-art-darkside'),
+        kingdom_access_tracker: document.getElementById('toggle-kingdom-access-tracker'),
       };
-      if (!toggles.hint_art_tracker || !toggles.hint_art_darkside) return;
+      if (!toggles.hint_art_tracker || !toggles.hint_art_darkside || !toggles.kingdom_access_tracker) return;
       function read() {
         let s = {};
         try { s = (JSON.parse(localStorage.getItem(STATE_KEY) || '{}').settings) || {}; } catch (e) { }
@@ -991,6 +1000,7 @@
       function paint() {
         toggles.hint_art_tracker.checked = desired.hint_art_tracker;
         toggles.hint_art_darkside.checked = desired.hint_art_darkside;
+        toggles.kingdom_access_tracker.checked = desired.kingdom_access_tracker;
         // Dark Side pages only make sense while the tracker itself is on.
         toggles.hint_art_darkside.disabled = !desired.hint_art_tracker;
         toggles.hint_art_darkside.closest('.settings-row').style.opacity = desired.hint_art_tracker ? '' : '.5';
@@ -1023,6 +1033,7 @@
       }
       toggles.hint_art_tracker.addEventListener('change', () => write('hint_art_tracker', toggles.hint_art_tracker.checked));
       toggles.hint_art_darkside.addEventListener('change', () => write('hint_art_darkside', toggles.hint_art_darkside.checked));
+      toggles.kingdom_access_tracker.addEventListener('change', () => write('kingdom_access_tracker', toggles.kingdom_access_tracker.checked));
     })();
   </script>
   <script>
