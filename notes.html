@@ -2646,9 +2646,13 @@
     #kingdom-access-tracker.ka-collapsed .ka-body { display: none; }
     .ka-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; padding: 8px; display: flex; flex-direction: column; gap: 10px; }
     .ka-section-title { font-size: .75em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .65; margin: 0 0 5px; }
-    .ka-unlocked { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: flex-start; }
-    .ka-k { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 36px; }
-    .ka-k img { width: 30px; height: 30px; object-fit: contain; display: block; }
+    .ka-unlocked { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+    .ka-k { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; min-width: 0;
+      background: none; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; cursor: pointer; }
+    .ka-k:hover { background: var(--panel, #222); border-color: var(--border, #444); }
+    .ka-k:focus-visible { outline: 2px solid var(--accent, #8ab4ff); outline-offset: 1px; }
+    .ka-k img { width: 34px; height: 34px; object-fit: contain; display: block; transition: opacity .25s, filter .25s; }
+    .ka-k-locked img { opacity: .4; filter: grayscale(1); }
     .ka-k .hat-dot { width: 9px; height: 9px; }
     .ka-routes { display: flex; flex-direction: column; gap: 4px; }
     .ka-route { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 6px;
@@ -4434,6 +4438,7 @@
     function unlockKingdom(key) { setKingdomLocked(key, false); }
 
     function resetNotesDataOnly() {
+      try { localStorage.removeItem('tracker_kingdomaccess_unlocked'); } catch (e) { }
       fullState.area_req = { global: {}, kingdom: {} };
       fullState.kingdom_locked = {};
       for (const k of Object.keys(fullState.loading_zones)) fullState.kingdom_locked[k] = true;
@@ -10221,13 +10226,26 @@
       const s = fullState && fullState.settings;
       return !s || s.kingdom_access_tracker !== false;   // default on
     }
+    // Manual unlock set (click an icon to toggle). Kept in its own key so tagging
+    // routes / other pages re-saving tracker_state never changes it.
+    var KA_UNLOCK_KEY = 'tracker_kingdomaccess_unlocked';
+    var KA_EXCLUDED = ['Darkerside', 'Deep Woods'];
+    function kaManual() {
+      try { const v = JSON.parse(localStorage.getItem(KA_UNLOCK_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (e) { return {}; }
+    }
+    function kaToggle(key) {
+      const v = kaManual();
+      if (v[key]) delete v[key]; else v[key] = true;
+      try { localStorage.setItem(KA_UNLOCK_KEY, JSON.stringify(v)); } catch (e) { }
+      kaSig = null; renderKingdomAccessTracker();
+    }
     function kaKeys() {
-      const all = Object.keys((fullState && fullState.loading_zones) || {});
+      const all = Object.keys((fullState && fullState.loading_zones) || {}).filter(k => !KA_EXCLUDED.includes(k));
       const order = ((window.APC && APC.KINGDOMS) || []).map(k => k.key).filter(k => all.includes(k));
       all.forEach(k => { if (!order.includes(k)) order.push(k); });
       return order;
     }
-    function kaIsUnlocked(key) { return !(fullState.kingdom_locked && fullState.kingdom_locked[key]); }
+    function kaIsUnlocked(key) { return !!kaManual()[key]; }
     function kaInfo(key) {
       const it = APC.findItem('kingdoms', key);
       const tpl = (typeof LOADING_ZONES_TEMPLATE !== 'undefined' && LOADING_ZONES_TEMPLATE[key]) || {};
@@ -10240,7 +10258,7 @@
     }
     // All currently available routes: source unlocked, destination still locked.
     function kaRoutes() {
-      const known = new Set(Object.keys(fullState.loading_zones || {}));
+      const known = new Set(kaKeys());
       const out = [], seen = new Set();
       const add = (from, to, method, via, unsure) => {
         if (!known.has(from) || !known.has(to) || from === to) return;
@@ -10317,30 +10335,29 @@
         body.innerHTML = '';
         const firstPaint = kaPrevUnlocked === null;
 
-        // 1) Unlocked kingdoms, original order, icon with a status circle underneath.
+        // 1) All 16 kingdoms (4x4), original order. Click an icon to unlock / re-lock it.
         const s1 = document.createElement('div');
-        s1.innerHTML = '<div class="ka-section-title">Unlocked Kingdoms</div>';
+        s1.innerHTML = '<div class="ka-section-title">Kingdoms (click to unlock)</div>';
         const row = document.createElement('div');
         row.className = 'ka-unlocked';
-        if (!unlocked.length) {
-          const e = document.createElement('div'); e.className = 'ka-empty'; e.textContent = 'No kingdoms unlocked yet.';
-          s1.appendChild(e);
-        } else {
-          unlocked.forEach(k => {
-            const info = kaInfo(k);
-            const cell = document.createElement('div');
-            cell.className = 'ka-k';
-            cell.title = info.name + ' Kingdom: unlocked';
-            if (info.src) { const im = document.createElement('img'); im.src = info.src; im.alt = info.name; im.draggable = false; cell.appendChild(im); }
-            else { const t = document.createElement('span'); t.textContent = info.name; cell.appendChild(t); }
-            const dot = document.createElement('span');
-            dot.className = 'hat-dot ok';
-            cell.appendChild(dot);
-            if (!firstPaint && !kaPrevUnlocked.includes(k)) hintPlayAnim(dot, 'anim-ok', 950);
-            row.appendChild(cell);
-          });
-          s1.appendChild(row);
-        }
+        keys.forEach(k => {
+          const info = kaInfo(k);
+          const on = unlocked.includes(k);
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'ka-k' + (on ? '' : ' ka-k-locked');
+          cell.title = info.name + ' Kingdom: ' + (on ? 'unlocked (click to re-lock)' : 'locked (click to unlock)');
+          cell.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (info.src) { const im = document.createElement('img'); im.src = info.src; im.alt = info.name; im.draggable = false; cell.appendChild(im); }
+          else { const t = document.createElement('span'); t.textContent = info.name; cell.appendChild(t); }
+          const dot = document.createElement('span');
+          dot.className = 'hat-dot' + (on ? ' ok' : '');
+          cell.appendChild(dot);
+          if (!firstPaint && kaPrevUnlocked.includes(k) !== on) hintPlayAnim(dot, on ? 'anim-ok' : 'anim-bad', 950);
+          cell.addEventListener('click', () => kaToggle(k));
+          row.appendChild(cell);
+        });
+        s1.appendChild(row);
         body.appendChild(s1);
 
         // 2) Routes into kingdoms that are still locked.
@@ -10348,7 +10365,7 @@
         s2.innerHTML = '<div class="ka-section-title">Locked Kingdom Access</div>';
         if (!routes.length) {
           const e = document.createElement('div'); e.className = 'ka-empty';
-          e.textContent = unlocked.length ? 'No routes to locked kingdoms yet.' : 'Unlock a kingdom to see its routes.';
+          e.textContent = unlocked.length ? 'No routes to locked kingdoms yet.' : 'Click a kingdom above to unlock it and see its routes.';
           s2.appendChild(e);
         } else {
           const list = document.createElement('div');
@@ -10431,7 +10448,7 @@
     }
     window.addEventListener('resize', positionKingdomAccess);
     // Keep in step if another window re-saves the state (progress made elsewhere).
-    window.addEventListener('storage', (e) => { if (e.key === STATE_KEY) refreshKingdomAccess(); });
+    window.addEventListener('storage', (e) => { if (e.key === STATE_KEY || e.key === KA_UNLOCK_KEY) { kaSig = null; refreshKingdomAccess(); } });
 
     // ── Hide the "Originally made by..." credit strip; dock controls into a title bar if one exists ──
     (function () {
